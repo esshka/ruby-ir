@@ -1,17 +1,34 @@
 ---
 name: ruby-refactor
-description: Evaluate Ruby refactorings using ruby-ir. Find shared behavior, compare responsibility boundaries, check loop laws and investigate changes to effect order or value lifetimes.
+description: Plan, review or implement Ruby refactorings. Use ruby-ir to check extractions, duplicated loops, state moves, effect order and value lifetimes.
 ---
 
-# Review a refactoring
+# Preserve observable behavior
 
-Start in the Ruby application. Use `ruby_ir_stats` or `ruby-ir stats`, then `ruby_ir_index` or `ruby-ir index .` if needed. Keep the database private. Preserve the baseline before changing code when comparing two versions.
+Query the behavior at risk. Stop when the evidence supports a decision or identifies the test you need.
 
-Use `ruby_ir_analyze` with a qualified `symbol` and the relevant `analysis`. The CLI equivalent is `ruby-ir <analysis> 'Owner#method'`.
+Use MCP or the CLI at the Ruby root. Reuse a current snapshot. If unsure, refresh with `ruby_ir_index {}` or `ruby-ir index .`. Stats cannot detect edits. If `skipped` is nonzero, check `ruby_ir_stats {"diagnostics":true}` or `ruby-ir diagnostics` before inferring absence.
 
-- For a calculation, inspect `responsibilities`, `invariants` and `verify`. Use `propose` for supported allocation loops. A stable getter is an extra assumption. Explain it before relying on a conditional result.
-- For moving state and operations together, inspect `abstractions` and `simulate`. Trace any crossing guard, callback and shared value. A simulation alone cannot prove equivalence.
-- For duplication, use `similar-abstractions`, then `ruby_ir_pattern` with `left` and either `right` or a unique matching `candidate`. Set `realize` to true for supported row scans. CLI equivalents are `ruby-ir pattern 'A#one' 'A#two'` and `ruby-ir realize 'A#one' 'A#two'`.
-- For two indexed revisions use the CLI, for example `ruby-ir --db before.sqlite3 compare 'Mixer#dispense' --against after.sqlite3 --helper MixerAllocation.dose`. Keep each index tied to its own source root.
+## Choose by risk
 
-Inspect `/ranking` or `/variants/0/verification` via `pointer` when a pair result is omitted. Look at counterexamples before costs. Report the first changed event, the outcome, the profile and the limits of the model. A bounded match supports review only. Treat generated diffs as untrusted suggestions. Apply one alternative only within the requested scope and run the affected project tests.
+- **Extract a calculation or cache a getter.** Use `ruby_ir_analyze` with `symbol` and `analysis: "effects"`. Check read counts, order and assumptions. For repeated reads in a known unique method use `pointer` set to `/definitions/0/effects/stability_groups`.
+- **Change a loop update.** Use `invariants` to discover a law or `verify` to check a supported recurrence. Use `propose` for allocation extractions. Turn counterexamples into tests.
+- **Move state.** Use `responsibilities` for crossing dependencies or `simulate` to evaluate a proposed move.
+- **Share a traversal.** For a known pair go directly to `ruby_ir_pattern`. Supply `left` and either `right` or a unique matching `candidate`. Use `similar-abstractions` only to find an unknown partner.
+
+For supported row scans, request alternatives directly with `ruby_ir_pattern`.
+
+```json
+{"left":"Spectrometer#bands","right":"Spectrometer#coordinates","realize":true}
+```
+
+Plain patterns describe shared structure. With `realize: true`, match the strategy in `data.variants` or `omitted.variants`. For missing detail, repeat with `pointer` set to `/variants/N/verification` using its zero-based position. Check lifetimes and event order before cost.
+
+## CLI alternatives
+
+```sh
+ruby-ir effects 'Mixer#dispense' | jq '.data | {status, groups: [.definitions[].effects.stability_groups]}'
+ruby-ir realize 'Spectrometer#bands' 'Spectrometer#coordinates' | jq '.data | {status,reason,variants:[.variants[]? | {strategy,status,behavior}]}'
+```
+
+Preserve a separate baseline for CLI `compare` across revisions. Keep snapshots private and treat generated patches as suggestions. Report bounded results with their limits. For requested edits, run affected tests and refresh before querying the changed code.

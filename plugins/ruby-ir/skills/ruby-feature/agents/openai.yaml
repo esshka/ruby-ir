@@ -1,4 +1,4 @@
 interface:
   display_name: "Build a Ruby feature"
   short_description: "Find reuse points and preserve existing behavior"
-  default_prompt: "Use $ruby-feature to find where to implement this feature and plan its tests."
+  default_prompt: "Use $ruby-ir:ruby-feature to find the callers affected by this change and plan a regression test."

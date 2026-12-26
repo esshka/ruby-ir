@@ -115,7 +115,7 @@ from your project or use the [sample project](docs/walkthrough.md).
 | Client | Try this |
 | --- | --- |
 | Claude Code | `/ruby-ir:ruby-feature Where can I add peak detection to Spectrometer without reading the stream twice?` |
-| Codex | `Use $ruby-feature to find where to add peak detection to Spectrometer without reading the stream twice.` |
+| Codex | `Use $ruby-ir:ruby-feature to find where to add peak detection to Spectrometer without reading the stream twice.` |
 | Terminal | `ruby-ir explain 'Spectrometer#bands'` |
 
 In the sample, `ruby-ir pattern` shows that `coordinates` inserts a zero

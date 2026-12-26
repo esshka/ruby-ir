@@ -116,7 +116,7 @@ const quickstart = {
     commands: [`codex plugin marketplace add ${repository}`, `codex plugin add ${plugin}`, "codex plugin list --marketplace ruby-ir-tools --json"],
     instructions: 'Look for "enabled": true. The plugin starts the MCP server for you.',
     label: "Codex",
-    prompt: "Use $ruby-feature to find where to add peak detection to Spectrometer without reading the stream twice."
+    prompt: "Use $ruby-ir:ruby-feature to find where to add peak detection to Spectrometer without reading the stream twice."
   },
   cli: {
     commands: ["ruby-ir diagnostics", "ruby-ir sites capture"],

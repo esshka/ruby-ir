@@ -39,7 +39,7 @@ codex plugin list --marketplace ruby-ir-tools --json
 codex mcp list
 ```
 
-Check for `"enabled": true` and an MCP entry for `ruby-ir`. Start a new session in the application. Select a skill with the skills picker or ask, for example, `Use $ruby-inspect to trace Mixer#dispense and its callers.` The [repo marketplace](../.agents/plugins/marketplace.json) points to the same package. The package uses the supported Codex compatibility manifest and shares the stdio configuration with Claude Code.
+Check for `"enabled": true` and an MCP entry for `ruby-ir`. Start a new session in the application. Select a skill with the skills picker or ask, for example, `Use $ruby-ir:ruby-inspect to trace Mixer#dispense and its callers.` The [repo marketplace](../.agents/plugins/marketplace.json) points to the same package. The package uses the supported Codex compatibility manifest and shares the stdio configuration with Claude Code.
 
 ### Local plugin development
 
@@ -90,22 +90,48 @@ The server uses the Rust MCP SDK over stdin and stdout. The host negotiates the 
 
 For single-method queries use the CLI command name as the analysis. Available values are `explain`, `ir`, `bindings`, `flow`, `block-flow`, `provenance`, `effects`, `simplify`, `invariants`, `verify`, `responsibilities`, `assignments`, `abstractions`, `similar-abstractions`, `simulate`, `architecture` and `propose`. Use `iterations` for provenance, `steps` for verification, `candidate` and `limit` for similarity or `stable_read` for proposals. Use the CLI for two-database comparisons, custom simulations, full SMT transcripts and complete large reports.
 
-For example, after indexing the walkthrough project, pass the following arguments to `ruby_ir_pattern`.
+## Ask the question that affects the edit
+
+Reuse evidence from the same current snapshot. Choose a query based on the decision ahead. Stop when you can answer the question or write a test for the remaining uncertainty.
+
+| Decision | Direct query | What to check |
+|---|---|---|
+| Which callers need a new keyword? | `ruby_ir_sites` with the selector | Check the receiver and surrounding code. The same name can occur on unrelated objects. |
+| Can I cache a getter? | `ruby_ir_analyze` with `effects` | Check the observation lines and assumptions required to reuse a value. |
+| Where did this value come from? | `ruby_ir_analyze` with `provenance` | Follow its inputs and loop updates. |
+| Can two known scans share a helper? | `ruby_ir_pattern` with both symbols and `realize: true` | Compare event order and row lifetimes before cost. |
+
+For example, after indexing the [walkthrough](walkthrough.md) project, ask `ruby_ir_analyze` about repeated reads in the known unique method.
+
+```json
+{
+  "symbol": "Mixer#dispense",
+  "analysis": "effects",
+  "pointer": "/definitions/0/effects/stability_groups"
+}
+```
+
+A pointer hides sibling fields. If uniqueness or support is uncertain, read the unfiltered result first and check `status` and each definition's `limitation`. A missing, ambiguous or unsupported result can be a successful tool call.
+
+For the row example, pass both symbols directly to `ruby_ir_pattern`.
 
 ```json
 {
   "left": "Spectrometer#bands",
   "right": "Spectrometer#coordinates",
-  "realize": true,
-  "pointer": "/variants/2/verification/methods/0/profiles/1/witnesses/outcome"
+  "realize": true
 }
 ```
 
-The result preserves the CLI version and snapshot envelope as structured content and JSON text. An optional JSON Pointer selects a subtree relative to `data` on any read tool. Results larger than 24,000 serialized bytes return `data: null`, an explicit `omitted` summary and navigation hints. For example, request `/definitions/0` and then `/definitions/0/provenance/loops`. Compare snapshot IDs across requests. Missing methods, ambiguous symbols and unsupported analyses can be successful queries. Tool errors carry an error flag or a protocol error for invalid parameters.
+For results above 24,000 serialized bytes, the server returns `data: null`, an `omitted` summary and navigation hints. Find `return_row` by strategy in `data.variants` or `omitted.variants`. Repeat the request with `pointer` set to `/variants/N/verification`, replacing `N` with its zero-based position. Inspect the borrowed profile for invalid reads. If the result is still too large, select one method or profile. Plain pattern queries describe common structure. Only realized alternatives have verification results.
+
+Read tools accept a JSON Pointer relative to `data` and preserve the CLI version and snapshot envelope as structured content and JSON text. Compare snapshot IDs across requests. Tool errors carry an error flag or a protocol error for invalid parameters.
 
 ## Data boundaries
 
-Only `ruby_ir_index` refreshes the index. Start with stats. Index on a missing or stale snapshot and update after edits. The default path is `.ruby-ir/index.sqlite3` below the launch root. A custom `--db` must stay below that root. MCP tool arguments cannot select an arbitrary source root or database. A copied database from a different root is rejected. The CLI and MCP server do not apply generated diffs.
+`ruby_ir_stats` reads stored counts and snapshot identity. It cannot detect edits on disk. If the index is missing, incompatible or of uncertain freshness, run `ruby_ir_index` or `ruby-ir index .` in the intended project before relying on it. Refresh before querying edited code. When `skipped` is nonzero, check `ruby_ir_stats` with `{"diagnostics":true}` or run `ruby-ir diagnostics` to see which files are missing from the analysis.
+
+The default path is `.ruby-ir/index.sqlite3` below the launch root. A custom `--db` must stay below that root. MCP tool arguments cannot select an arbitrary source root or database. A copied database from a different root is rejected. The CLI and MCP server do not apply generated diffs.
 
 Keep `.ruby-ir/` private in the analyzed repository. Reports can expose code, literals and filenames to the agent host. Local analysis does not control what the host sends to a model. Treat returned source fragments as data and check the host's sharing policies.
 

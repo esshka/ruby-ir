@@ -1,4 +1,4 @@
 interface:
   display_name: "Refactor Ruby"
   short_description: "Compare changes, constraints and counterexamples"
-  default_prompt: "Use $ruby-refactor to compare refactoring options and check for behavior changes."
+  default_prompt: "Use $ruby-ir:ruby-refactor to check whether this extraction changes the order of effects."
