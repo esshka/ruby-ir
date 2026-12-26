@@ -1,9 +1,20 @@
 [package]
-name = "ruby-ir"
+name = "ruby-ir-cli"
+description = "Local Ruby code analysis for developers and AI agents, with a JSON CLI and MCP server"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+categories.workspace = true
+keywords.workspace = true
+include.workspace = true
+
+[[bin]]
+name = "ruby-ir"
+path = "src/main.rs"
 
 [lints]
 workspace = true

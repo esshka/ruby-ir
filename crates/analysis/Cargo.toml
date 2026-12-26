@@ -1,9 +1,19 @@
 [package]
-name = "ir-analysis"
+name = "ruby-ir-analysis"
+description = "Data flow, symbolic verification and refactoring analyses for Ruby IR"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+categories.workspace = true
+keywords.workspace = true
+include.workspace = true
+
+[lib]
+name = "ir_analysis"
 
 [lints]
 workspace = true

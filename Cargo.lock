@@ -404,57 +404,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ir-analysis"
-version = "0.1.0"
-dependencies = [
- "ir-core",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "ir-core"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "serde",
- "sha2",
-]
-
-[[package]]
-name = "ir-engine"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "ir-analysis",
- "ir-core",
- "ir-prism",
- "ir-store",
- "serde_json",
- "walkdir",
-]
-
-[[package]]
-name = "ir-prism"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "ir-core",
- "serde_json",
-]
-
-[[package]]
-name = "ir-store"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "ir-core",
- "rusqlite",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
 name = "is_terminal_polyfill"
 version = "1.70.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -692,18 +641,69 @@ dependencies = [
 ]
 
 [[package]]
-name = "ruby-ir"
+name = "ruby-ir-analysis"
+version = "0.1.0"
+dependencies = [
+ "ruby-ir-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "ruby-ir-cli"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
- "ir-engine",
  "rmcp",
+ "ruby-ir-engine",
  "schemars",
  "serde",
  "serde_json",
  "tempfile",
  "tokio",
+]
+
+[[package]]
+name = "ruby-ir-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "serde",
+ "sha2",
+]
+
+[[package]]
+name = "ruby-ir-engine"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "ruby-ir-analysis",
+ "ruby-ir-core",
+ "ruby-ir-prism",
+ "ruby-ir-store",
+ "serde_json",
+ "walkdir",
+]
+
+[[package]]
+name = "ruby-ir-prism"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "ruby-ir-core",
+ "serde_json",
+]
+
+[[package]]
+name = "ruby-ir-store"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "ruby-ir-core",
+ "rusqlite",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

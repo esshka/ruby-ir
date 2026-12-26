@@ -7,7 +7,13 @@ default-members = ["crates/cli"]
 version = "0.1.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
-publish = false
+publish = ["crates-io"]
+repository = "https://github.com/esshka/ruby-ir"
+homepage = "https://esshka.github.io/ruby-ir/"
+readme = "crates/README.md"
+categories = ["development-tools", "command-line-utilities"]
+keywords = ["ruby", "static-analysis", "refactoring", "mcp", "prism"]
+include = ["src/**", "tests/**", "LICENSE-APACHE", "LICENSE-MIT", "Cargo.toml"]
 
 [workspace.dependencies]
 anyhow = "1"
@@ -18,11 +24,11 @@ walkdir = "2"
 tempfile = "3"
 clap = { version = "4", features = ["derive"] }
 rusqlite = "0.37"
-ir-core = { path = "crates/core" }
-ir-prism = { path = "crates/prism" }
-ir-analysis = { path = "crates/analysis" }
-ir-store = { path = "crates/store" }
-ir-engine = { path = "crates/engine" }
+ir-core = { package = "ruby-ir-core", version = "=0.1.0", path = "crates/core" }
+ir-prism = { package = "ruby-ir-prism", version = "=0.1.0", path = "crates/prism" }
+ir-analysis = { package = "ruby-ir-analysis", version = "=0.1.0", path = "crates/analysis" }
+ir-store = { package = "ruby-ir-store", version = "=0.1.0", path = "crates/store" }
+ir-engine = { package = "ruby-ir-engine", version = "=0.1.0", path = "crates/engine" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

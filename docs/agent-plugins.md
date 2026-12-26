@@ -7,7 +7,7 @@ Both hosts install the same [Ruby IR package](../plugins/ruby-ir) from their own
 Check the [prerequisites](../README.md#1-install-the-cli). Install the executable directly from the public repository. Both hosts share it.
 
 ```sh
-cargo install --locked --git https://github.com/esshka/ruby-ir.git ruby-ir
+cargo install --locked --git https://github.com/esshka/ruby-ir.git ruby-ir-cli
 ruby-ir --version
 ruby-ir mcp --help
 ```
@@ -109,4 +109,4 @@ Keep `.ruby-ir/` private in the analyzed repository. Reports can expose code, li
 
 ## Maintenance
 
-Validate with `claude plugin validate ./plugins/ruby-ir`, `claude plugin validate .claude-plugin/marketplace.json` and `cargo test --locked -p ruby-ir --test mcp`. Keep both host manifests in sync when releasing. Refer to the [Codex plugin guide](https://developers.openai.com/plugins/build/plugins), [Claude Code plugin reference](https://code.claude.com/docs/en/plugins-reference) and [MCP tools specification](https://modelcontextprotocol.io/specification/2025-11-25/server/tools).
+Validate with `claude plugin validate ./plugins/ruby-ir`, `claude plugin validate .claude-plugin/marketplace.json` and `cargo test --locked -p ruby-ir-cli --test mcp`. Keep both host manifests in sync when releasing. Refer to the [Codex plugin guide](https://developers.openai.com/plugins/build/plugins), [Claude Code plugin reference](https://code.claude.com/docs/en/plugins-reference) and [MCP tools specification](https://modelcontextprotocol.io/specification/2025-11-25/server/tools).

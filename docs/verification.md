@@ -30,7 +30,7 @@ The Ruby check uses the release binary and the [walkthrough](walkthrough.md) sou
 | Realizations | [CLI tests](../crates/cli/tests/realization.rs) check alternate names, stale files, collisions, guard changes and patch eligibility |
 | Lifetimes | [Direct IR comparisons](../crates/engine/tests/row_equivalence.rs) bypass rendering to distinguish delayed reads, changed result shapes and unknown sends |
 
-Run a narrow test while making changes, then rerun the entire workspace. For instance, use `cargo test -p ir-engine --test row_equivalence` or `cargo test -p ruby-ir --test realization`.
+Run a narrow test while making changes, then rerun the entire workspace. For instance, use `cargo test -p ruby-ir-engine --test row_equivalence` or `cargo test -p ruby-ir-cli --test realization`.
 
 ## Measure a local snapshot
 

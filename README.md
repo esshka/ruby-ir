@@ -22,7 +22,7 @@ Run this from any directory with a current Rust toolchain, a C compiler, SQLite
 development files and Ruby with Prism. Only solver-backed checks require Z3.
 
 ```sh
-cargo install --locked --git https://github.com/esshka/ruby-ir.git ruby-ir
+cargo install --locked --git https://github.com/esshka/ruby-ir.git ruby-ir-cli
 ruby-ir --version
 ```
 
@@ -146,12 +146,12 @@ can change the index fingerprint.
 
 | Crate | Responsibility |
 |---|---|
-| [ir-core](crates/core/src/lib.rs) | Versioned types, method arenas, validation and frontend protocol |
-| [ir-prism](crates/prism/src/lib.rs) | Ruby worker, Prism lowering and subprocess transport |
-| [ir-store](crates/store/src/lib.rs) | SQLite schema, atomic updates and read snapshots |
-| [ir-analysis](crates/analysis/src/lib.rs) | Pure analyses, symbolic models, graph projections and rendering |
-| [ir-engine](crates/engine/src/lib.rs) | Source discovery, queries, solver integration and patch checks |
-| [ruby-ir](crates/cli/src/main.rs) | Command-line interface, JSON output and stdio MCP server |
+| [ruby-ir-core](crates/core/src/lib.rs) | Versioned types, method arenas, validation and frontend protocol |
+| [ruby-ir-prism](crates/prism/src/lib.rs) | Ruby worker, Prism lowering and subprocess transport |
+| [ruby-ir-store](crates/store/src/lib.rs) | SQLite schema, atomic updates and read snapshots |
+| [ruby-ir-analysis](crates/analysis/src/lib.rs) | Pure analyses, symbolic models, graph projections and rendering |
+| [ruby-ir-engine](crates/engine/src/lib.rs) | Source discovery, queries, solver integration and patch checks |
+| [ruby-ir-cli](crates/cli/src/main.rs) | Command-line interface, JSON output and stdio MCP server |
 
 ```sh
 cargo fmt --all --check
