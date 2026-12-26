@@ -32,7 +32,7 @@ nav {gap:38px}
 h1,h2,h3 {font-weight:550;letter-spacing:-.055em;line-height:1.03}
 h1 {font-size:clamp(3.4rem,6.1vw,5.3rem);margin:24px 0 25px}
 em {color:var(--red);font-family:Georgia,"Times New Roman",serif;font-weight:400;letter-spacing:-.061em}
-.intro,.grid p:not(.label,.note),.finding>p:not(.label) {color:var(--muted);max-width:48ch}
+.intro,.grid p:not(.label,.note),.reason p {color:var(--muted);max-width:48ch}
 .intro {font-size:clamp(1rem,1.45vw,1.17rem);max-width:45ch}
 .links {gap:30px;margin-top:34px}
 .button,.secondary {gap:14px;width:fit-content}
@@ -66,9 +66,20 @@ code {font-family:var(--mono)}
 #code span {display:block;padding:0 24px;min-width:max-content}
 #code i {color:#958c95;display:inline-block;width:3ch;margin-right:14px;user-select:none;font-style:normal}
 #code .hot {background:#562732;box-shadow:inset 3px 0 #fe7c91;color:#ffc5cf}
-.finding {padding:clamp(26px,3vw,50px);min-height:390px;display:flex;flex-direction:column;align-items:start;gap:18px;justify-content:center}
+.finding {padding:clamp(24px,2.6vw,40px);min-height:500px;display:flex;flex-direction:column;align-items:start;gap:18px;justify-content:center}
 h3 {font-size:clamp(1.7rem,2.5vw,2.1rem);letter-spacing:-.042em;line-height:1.12}
-#evidence {font:.84rem/1.8 var(--mono);white-space:pre-line;color:#871730}
+.source {display:flex;flex-direction:column}
+.probe {margin-top:auto;border-top:1px solid #ffffff21;padding:19px 24px 23px}
+.probe .label {color:#fda0ab;margin-bottom:12px}
+.probe [role=group] {display:flex;flex-wrap:wrap;gap:9px}
+.probe button {border:1px solid #625960;border-radius:5px;padding:7px 12px;font-size:.85rem}
+.probe button:hover {color:#ffc5cf;border-color:currentColor}
+.probe button[aria-pressed=true] {background:#ffbac6;border-color:#ffbac6;color:#391324}
+.reason h4 {margin:0 0 4px}
+.reason:first-of-type h4 {color:var(--muted)}
+.reason p,#decision {font-size:.96rem;line-height:1.48}
+#decision {font-weight:550}
+#evidence {font:.82rem/1.65 var(--mono);white-space:pre-wrap;background:#faeee9;padding:11px 16px;border-left:2px solid var(--red);color:#871730;width:100%}
 .note {margin-top:16px;color:var(--muted);line-height:1.65}
 #install {background:#f1eee6;border-block:1px solid var(--line)}
 .grid {grid-template-columns: .85fr 1.15fr;gap:8%;align-items:start}
@@ -138,7 +149,10 @@ footer span {color:var(--muted)}
   .links {margin-top:24px}
   .secondary,.links {font-size:.83rem}
   .button,.secondary{gap:8px}
-  .finding{min-height:0}
+  .finding{min-height:0;gap:16px}
+  .probe{padding:18px 14px}
+  .probe button{font-size:.8rem;padding:7px 10px}
+  #evidence{font-size:clamp(.67rem,3.2vw,.82rem);padding:10px 8px}
   .section{padding-block:52px}
   .grid {gap:32px}
   .heading{margin-bottom:22px}

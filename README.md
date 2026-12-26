@@ -1,10 +1,47 @@
 # <img src="site/mark.svg" width="32" alt=""> ruby-ir
 
-**Understand existing Ruby code before you change it.** Find where a new feature
-belongs or check whether a refactoring changes behavior. Use the CLI directly
-or ask Claude Code or Codex to trace a method for you.
+**Give your AI agent a way to check its assumptions about Ruby code.**
+Find where a feature belongs, trace values through blocks and see which
+refactorings change behavior. Works with Claude Code, Codex and the CLI.
 
 [Interactive example](https://esshka.github.io/ruby-ir/#demo) · [Quick start](#quick-start) · [Agent setup](docs/agent-plugins.md) · [Guides](#guides)
+
+## Why pair an AI agent with ruby-ir?
+
+> Can I extract a helper that returns a row and read it after the block?
+
+An agent can spot the duplicated loop and suggest a helper. A test with a
+nonempty array passes. But what if the stream releases the row as soon as
+the block ends?
+
+```ruby
+# Read inside the block
+stream.each do |row|
+  read(row)
+  break
+end
+
+# Proposed extraction
+row = first_row(stream)
+read(row)
+```
+
+In the [sample project](docs/walkthrough.md), `ruby-ir realize` generates five
+ways to share the loop. It checks each one against the original in **308 cases**
+across two methods and two rules for how long a row stays valid.
+
+| What happens to the row? | Read inside the block | Return it, then read |
+| --- | --- | --- |
+| It stays valid | Same values | Same values, different event order |
+| It expires on block exit | Read succeeds | **`expired_row`** |
+
+**The decision changes.** Have the helper yield the row while it is still
+valid. The agent can find this risk on its own, but would need to design
+the lifetime test and compare the traces. Here it gets a repeatable check,
+the failing input and the exact event that moved. The result is bounded
+by the [modeled cases](docs/row-equivalence.md), so application tests still matter.
+
+[Try both lifetime rules →](https://esshka.github.io/ruby-ir/#demo)
 
 ## How it works
 
@@ -70,10 +107,10 @@ from your project or use the [sample project](docs/walkthrough.md).
 | Codex | `Use $ruby-feature to find where to add peak detection to Spectrometer without reading the stream twice.` |
 | Terminal | `ruby-ir explain 'Spectrometer#bands'` |
 
-In the sample, `bands` already returns the measured levels. Reusing
-`bands(device, channel, mode).max` reads the stream once. The related
-`coordinates` method inserts a zero that would give the wrong peak for
-negative readings. [See the implementation and tests →](docs/feature-development.md)
+In the sample, `ruby-ir pattern` shows that `coordinates` inserts a zero
+while `bands` starts empty. For readings `[-9, -4, -6]`, the extra zero
+would hide the real peak, `-4`. The agent can reuse `bands(...).max` and
+add that exact regression test. [See the implementation and tests →](docs/feature-development.md)
 
 ## Guides
 

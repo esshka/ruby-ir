@@ -18,30 +18,65 @@ function link(anchor, path) {
 document.querySelectorAll("[data-repo]").forEach(a => link(a, a.dataset.repo));
 
 const examples = {
-  feature: {
-    label: "Feature  /  Trace the input",
-    question: "Where should peak detection live?",
-    answer: "Reuse bands. It returns the measured levels. The coordinates method adds a reference point, which can turn the peak of a negative sweep into a misleading zero.",
-    lines: [
-      "def bands(device, channel, mode)", "  readings = []", "  # ... select a sweep", "  sweep.each { |x| readings << x }", "  readings", "end", "",
-      "def peak(device, channel, mode)", "  bands(device, channel, mode).max", "end"
-    ],
-    hot: [4, 9],
-    evidence: "levels    [−9, −4, −6] → −4\nempty     []           → nil",
-    doc: "feature-development", action: "Read the feature guide ↗"
-  },
   refactor: {
-    label: "Refactor  /  Compare effects",
-    question: "Can the helper return the sweep?",
-    answer: "A stream can release its buffer when the callback ends. Reading it later changes the order of effects. Yielding the sweep keeps the read inside its lifetime.",
+    question: "Can we read a row after the block?",
+    baseline: "Both versions read the first row. A test with an array passes, so the helper looks safe.",
     lines: [
-      "# Original", "stream.each do |sweep|", "  read(sweep)", "  break", "end", "", "# Proposed change", "saved = first_sweep(stream)", "read(saved)", ""
+      "# Read inside the block", "stream.each do |row|", "  read(row)", "  break", "end", "",
+      "# Return the row, then read it", "row = first_row(stream)", "read(row)"
     ],
     hot: [3, 9],
-    evidence: "original   enter → read → release\ndelayed    enter → release → read",
-    doc: "row-equivalence", action: "Inspect the counterexample ↗"
+    note: "Sample check · ruby-ir realize compares five variants across 308 cases each. This demo shows two lifetime rules.",
+    probe: "What happens on block exit?",
+    options: ["Row stays valid", "Row expires"],
+    cases: [
+      {
+        answer: "ruby-ir compares the order of events. The data matches, but the helper moves the read past cleanup.",
+        evidence: "Original   read → release\nHelper     release → read",
+        decision: "The two versions agree on values only while the row stays valid."
+      },
+      {
+        answer: "ruby-ir checks a stream that releases the row on block exit. The helper now returns a row that has already expired.",
+        evidence: "Original   read → release → OK\nHelper     release → expired_row",
+        decision: "Keep the read inside the block. A helper can yield the row while it is valid."
+      }
+    ],
+    doc: "row-equivalence", action: "Reproduce the check ↗"
+  },
+  feature: {
+    question: "Which method should power peak detection?",
+    baseline: "Both methods collect sensor readings. Either looks usable if you only test positive peaks.",
+    lines: [
+      "# bands", "readings = []", "sweep.each { |x| readings << x }", "",
+      "# coordinates", "points = [[0, 0]]", "sweep.each_with_index do |x, i|", "  points << [x, i]", "end"
+    ],
+    hot: [2, 6],
+    note: "Sample check · ruby-ir pattern identifies the two starting values. The agent can turn that difference into a regression test.",
+    probe: "Try a set of readings",
+    options: ["[3, 8, 5]", "[−9, −4, −6]"],
+    cases: [
+      {
+        answer: "ruby-ir matches the loops and flags a different starting value. The extra zero in coordinates is harmless on this input.",
+        evidence: "Measured peak    8\nWith extra zero  8",
+        decision: "Try negative readings to see when the choice matters."
+      },
+      {
+        answer: "ruby-ir traces an extra zero back to the initial point in coordinates. It can outrank every real measurement.",
+        evidence: "Measured peak   −4\nWith extra zero  0",
+        decision: "Reuse bands(...).max and test the all-negative case."
+      }
+    ],
+    doc: "feature-development", action: "See the implementation ↗"
   }
 };
+
+const caseButtons = document.querySelectorAll("[data-case]");
+function chooseCase(example, index) {
+  const result = example.cases[index];
+  caseButtons.forEach((button, i) => button.setAttribute("aria-pressed", String(i === index)));
+  for (const key of ["answer", "evidence", "decision"]) select("#" + key).textContent = result[key];
+}
+
 function chooseExample(id) {
   const example = examples[id];
   select("#code").replaceChildren(...example.lines.map((line, index) => {
@@ -54,8 +89,17 @@ function chooseExample(id) {
     return row;
   }));
   for (const [key, value] of Object.entries({
-    status:example.label, question:example.question, answer:example.answer, evidence:example.evidence, detail:example.action
+    question: example.question,
+    baseline: example.baseline,
+    detail: example.action,
+    "probe-label": example.probe,
+    "sample-note": example.note
   })) select("#" + key).textContent = value;
+  caseButtons.forEach((button, i) => {
+    button.textContent = example.options[i];
+    button.onclick = () => chooseCase(example, i);
+  });
+  chooseCase(example, 1);
   link(select("#detail"), "docs/" + example.doc + ".md");
 }
 

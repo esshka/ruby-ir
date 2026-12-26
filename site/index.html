@@ -21,7 +21,7 @@
       <div>
         <p class="label"><span class="signal"></span> Local code intelligence &nbsp;/&nbsp; Ruby</p>
         <h1 id="title">Read the code.<br><em>Trace the impact.</em></h1>
-        <p class="intro">Find where a new feature belongs or check what a refactoring could change. Trace Ruby code locally with the CLI, Claude Code or Codex.</p>
+        <p class="intro">Give your AI agent a way to check its assumptions. Trace Ruby values, find code to reuse and catch behavior changes before you edit.</p>
         <div class="links"><a href="#install" class="button">Get started <span aria-hidden="true">↓</span></a><a class="secondary" href="#demo">Explore the example <span aria-hidden="true">→</span></a></div>
       </div>
       <figure><img src="crystal.svg" width="570" height="450" alt="An exploded ruby with three layers labeled syntax, flow and effects"></figure>
@@ -35,23 +35,31 @@
     </section>
     <section class="wrap section" id="demo">
       <p class="label">01 &nbsp;/&nbsp; Interactive example</p>
-      <div class="heading"><h2>One codebase, <em>two questions.</em></h2>
-        <div class="toggle" role="group" aria-label="Example"><button data-example="feature" aria-pressed="true">Add a feature</button><button data-example="refactor" aria-pressed="false">Refactor</button></div>
+      <div class="heading"><h2>Why give your agent <em>ruby-ir?</em></h2>
+        <div class="toggle" role="group" aria-label="Example"><button data-example="refactor" aria-pressed="true">Refactor</button><button data-example="feature" aria-pressed="false">Add a feature</button></div>
       </div>
       <div class="sample">
         <div class="source">
           <div class="file"><span>spectrometer.rb</span><span>Ruby</span></div>
           <pre><code id="code"></code></pre>
+          <div class="probe">
+            <div class="label" id="probe-label"></div>
+            <div role="group" aria-labelledby="probe-label">
+              <button data-case="0" aria-pressed="false"></button>
+              <button data-case="1" aria-pressed="true"></button>
+            </div>
+          </div>
         </div>
         <div class="finding" aria-live="polite">
-          <p class="label" id="status"></p>
           <h3 id="question"></h3>
-          <p id="answer"></p>
+          <div class="reason"><h4 class="label">Agent reading the code</h4><p id="baseline"></p></div>
+          <div class="reason"><h4 class="label">Agent + ruby-ir</h4><p id="answer"></p></div>
           <div id="evidence"></div>
+          <p id="decision"></p>
           <a class="secondary" id="detail" href="#guides"></a>
         </div>
       </div>
-      <p class="note">Illustrative excerpts from a synthetic project. Switch scenarios to see the analysis. Your code stays off this page.</p>
+      <p class="note" id="sample-note"></p>
     </section>
     <section id="install" aria-labelledby="start">
       <div class="wrap section">
