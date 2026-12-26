@@ -1,0 +1,4 @@
+interface:
+  display_name: "Refactor Ruby"
+  short_description: "Compare changes, constraints and counterexamples"
+  default_prompt: "Use $ruby-refactor to compare refactoring options and check for behavior changes."

@@ -9,6 +9,15 @@ The tool supplies facts, hypotheses and bounded checks. The developer or agent p
 
 The CLI parses source with Prism without booting the application. Analysis runs in Rust. Some checks use a local Z3 process. Generated patches are suggestions and are never applied by the CLI.
 
+## Claude Code and Codex
+
+The [agent plugins](docs/agent-plugins.md) provide three skills for code inspection,
+feature development and refactoring. Both use the same local CLI and MCP server.
+Install the executable from this checkout with `cargo install --locked --path crates/cli`.
+Then follow the [Claude Code](docs/agent-plugins.md#claude-code) or
+[Codex](docs/agent-plugins.md#codex) setup. Other stdio clients can launch
+`ruby-ir mcp --root /path/to/project`.
+
 ## Build
 
 Use a Rust toolchain supporting edition 2024, a C toolchain, SQLite development files and Ruby with the Prism gem. The included `.ruby-version` selects Ruby 3.4.9 for version managers. Install Z3 for `verify`, `compare`, `propose` and the full test suite. The guides use `jq` for display. The optional measurement scripts use Python 3.

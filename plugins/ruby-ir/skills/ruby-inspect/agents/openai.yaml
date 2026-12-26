@@ -1,0 +1,4 @@
+interface:
+  display_name: "Inspect Ruby"
+  short_description: "Trace callers, data flow and effect evidence"
+  default_prompt: "Use $ruby-inspect to trace the selected Ruby method and explain its effects."

@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "ruby-ir": {
+      "type": "stdio",
+      "command": "ruby-ir",
+      "args": ["mcp"]
+    }
+  }
+}

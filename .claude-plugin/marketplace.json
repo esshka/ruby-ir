@@ -1,0 +1,16 @@
+{
+  "name": "ruby-ir-tools",
+  "owner": {
+    "name": "ruby-ir contributors"
+  },
+  "plugins": [
+    {
+      "name": "ruby-ir",
+      "source": "./plugins/ruby-ir",
+      "description": "Inspect an existing Ruby project, build features and verify refactorings."
+    }
+  ],
+  "metadata": {
+    "description": "Local Ruby code analysis for feature development and refactoring."
+  }
+}

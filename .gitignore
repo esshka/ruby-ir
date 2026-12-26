@@ -25,3 +25,7 @@
 .env.*
 __pycache__/
 .DS_Store
+
+# Ship the public Codex manifest even when a global ignore hides plugin folders.
+!/plugins/ruby-ir/.codex-plugin/
+!/plugins/ruby-ir/.codex-plugin/plugin.json

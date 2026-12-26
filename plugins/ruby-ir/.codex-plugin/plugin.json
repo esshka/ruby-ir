@@ -1,0 +1,19 @@
+{
+  "name": "ruby-ir",
+  "version": "0.1.0",
+  "description": "Explore Ruby code, add features and review refactorings using a local Ruby IR index.",
+  "author": { "name": "ruby-ir contributors" },
+  "license": "MIT OR Apache-2.0",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Ruby IR",
+    "shortDescription": "Trace Ruby code and check changes with local evidence",
+    "category": "Developer Tools",
+    "defaultPrompt": [
+      "Trace a Ruby method and its possible callers.",
+      "Find where to add a feature in this Ruby project.",
+      "Compare refactorings and explain what could change."
+    ]
+  }
+}
