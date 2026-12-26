@@ -1,0 +1,27 @@
+/target/
+.ruby-ir/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Local datasets, application-specific checks and generated reports.
+/examples/
+/reports/
+/*.json
+/*.jsonl
+/tools/*
+!/tools/measure_*.py
+!/tools/verify_rows.rb
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-journal
+*.db
+*.db-wal
+*.db-shm
+*.patch
+*.diff
+.env
+.env.*
+__pycache__/
+.DS_Store
