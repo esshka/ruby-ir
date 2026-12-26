@@ -59,23 +59,63 @@ function chooseExample(id) {
   link(select("#detail"), "docs/" + example.doc + ".md");
 }
 
-const install = "cargo install --locked --path crates/cli";
+const repository = "https://github.com/esshka/ruby-ir.git";
+const plugin = "ruby-ir@ruby-ir-tools";
 const quickstart = {
-  cli: [install, "cd /path/to/ruby-project", "ruby-ir index .", "ruby-ir explain 'Mixer#dispense'"],
-  claude: [install, 'claude plugin marketplace add "$PWD"', "claude plugin install ruby-ir@ruby-ir-tools"],
-  codex: [install, 'codex plugin marketplace add "$PWD"', "codex plugin add ruby-ir@ruby-ir-tools"],
-  mcp: [install, "ruby-ir mcp --root /path/to/ruby-project"]
+  claude: {
+    commands: [`claude plugin marketplace add ${repository}`, `claude plugin install ${plugin}`, `claude plugin details ${plugin}`],
+    instructions: "Look for three skills and one MCP server. The plugin starts the server for you.",
+    label: "Claude Code",
+    prompt: "/ruby-ir:ruby-feature Where can I add peak detection to Spectrometer without reading the stream twice?"
+  },
+  codex: {
+    commands: [`codex plugin marketplace add ${repository}`, `codex plugin add ${plugin}`, "codex plugin list --marketplace ruby-ir-tools --json"],
+    instructions: 'Look for "enabled": true. The plugin starts the MCP server for you.',
+    label: "Codex",
+    prompt: "Use $ruby-feature to find where to add peak detection to Spectrometer without reading the stream twice."
+  },
+  cli: {
+    commands: ["ruby-ir diagnostics", "ruby-ir sites capture"],
+    instructions: "Use the CLI directly. Replace capture with a method name to find possible call sites.",
+    title: "Inspect a method",
+    tip: "Replace the sample symbol with one from your project. Check which calls the method makes.",
+    label: "Terminal",
+    prompt: "ruby-ir explain 'Spectrometer#bands'"
+  },
+  mcp: {
+    commands: ["ruby-ir mcp --help"],
+    instructions: "For other clients, check the server options. The two plugins already include this setup.",
+    title: "Connect over stdio",
+    tip: "In your MCP client, set the absolute project path and request ruby_ir_stats to verify the connection.",
+    label: "Client configuration · JSON",
+    prompt: JSON.stringify({mcpServers:{"ruby-ir":{command:"ruby-ir",args:["mcp","--root","/path/to/ruby-project"]}}}, null, 2)
+  }
 };
-const instructions = {
-  cli: "Replace the path and method with your own. Keep the .ruby-ir/ index private.",
-  claude: "Open Claude Code in your Ruby project. Try /ruby-ir:ruby-feature to plan a change.",
-  codex: "Start a new Codex session in your Ruby project and ask $ruby-inspect to trace a method.",
-  mcp: "Use the last command as your client's stdio server. Replace the path with your Ruby project root."
-};
+// Wrap long commands under their first word. Keep literal newlines for copying.
+function renderCommands(code, lines) {
+  code.replaceChildren();
+  lines.forEach((line, index) => {
+    if (index) code.append("\n");
+    const row = document.createElement("span");
+    row.textContent = line;
+    code.append(row);
+  });
+}
+for (const id of ["install-code", "index-code"]) {
+  const code = document.getElementById(id);
+  renderCommands(code, code.textContent.split("\n"));
+}
 function chooseSetup(id) {
-  select("#commands").textContent = quickstart[id].join("\n");
-  select("#instructions").textContent = instructions[id];
-  select("#copy").textContent = "Copy";
+  const setup = quickstart[id];
+  renderCommands(select("#commands"), setup.commands);
+  select("#instructions").textContent = setup.instructions;
+  select("#ask-title").textContent = setup.title || "Ask your first question";
+  select("#ask-tip").textContent = setup.tip || "Start a new chat in your Ruby project. Adapt this example to the class and feature you have in mind.";
+  select("#prompt-label").textContent = setup.label;
+  select("#prompt").textContent = setup.prompt;
+  for (const button of document.querySelectorAll('[data-copy="commands"], [data-copy="prompt"]')) {
+    button.textContent = "Copy";
+  }
 }
 for (const [key,render] of [["example",chooseExample],["setup",chooseSetup]]) {
   const buttons = document.querySelectorAll("[data-" + key + "]");
@@ -85,16 +125,19 @@ for (const [key,render] of [["example",chooseExample],["setup",chooseSetup]]) {
   }));
   render(buttons[0].dataset[key]);
 }
-select("#copy").addEventListener("click",async () => {
-  const commands = select("#commands");
-  try {
-    await navigator.clipboard.writeText(commands.textContent);
-    select("#copy").textContent = "Copied ✓";
-  } catch {
-    const range = document.createRange();
-    range.selectNodeContents(commands);
-    window.getSelection().removeAllRanges();
-    window.getSelection().addRange(range);
-    select("#copy").textContent = "Selected";
-  }
-});
+for (const button of document.querySelectorAll("[data-copy]")) {
+  button.addEventListener("click", async () => {
+    const code = document.getElementById(button.dataset.copy);
+    const text = code.textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      if (code.textContent === text) button.textContent = "Copied ✓";
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+      button.textContent = "Selected";
+    }
+  });
+}

@@ -21,12 +21,18 @@
       <div>
         <p class="label"><span class="signal"></span> Local code intelligence &nbsp;/&nbsp; Ruby</p>
         <h1 id="title">Read the code.<br><em>Trace the impact.</em></h1>
-        <p class="intro">Follow values and effects through Ruby methods. Give your AI agent the context to build new features and check refactorings against existing behavior.</p>
+        <p class="intro">Find where a new feature belongs or check what a refactoring could change. Trace Ruby code locally with the CLI, Claude Code or Codex.</p>
         <div class="links"><a href="#install" class="button">Get started <span aria-hidden="true">↓</span></a><a class="secondary" href="#demo">Explore the example <span aria-hidden="true">→</span></a></div>
       </div>
       <figure><img src="crystal.svg" width="570" height="450" alt="An exploded ruby with three layers labeled syntax, flow and effects"></figure>
     </section>
-    <div class="strip"><div class="wrap"><span>Rust + Prism</span><b>✳</b><span>Local SQLite</span><b>✳</b><span>JSON CLI</span><b>✳</b><span>MCP server</span><b>✳</b><span>Claude Code + Codex</span></div></div>
+    <section class="strip" aria-label="How ruby-ir works">
+      <ol class="wrap">
+        <li><strong>Index</strong><p>Prism parses Ruby into a local SQLite snapshot without running your app.</p></li>
+        <li><strong>Trace</strong><p>Follow a value through calls and blocks. Get the same facts as JSON or through MCP.</p></li>
+        <li><strong>Decide</strong><p>Review the source lines and counterexamples with your agent before making a change.</p></li>
+      </ol>
+    </section>
     <section class="wrap section" id="demo">
       <p class="label">01 &nbsp;/&nbsp; Interactive example</p>
       <div class="heading"><h2>One codebase, <em>two questions.</em></h2>
@@ -47,22 +53,57 @@
       </div>
       <p class="note">Illustrative excerpts from a synthetic project. Switch scenarios to see the analysis. Your code stays off this page.</p>
     </section>
-    <section id="install">
-      <div class="wrap section grid">
-        <div><p class="label">02 &nbsp;/&nbsp; Quick start</p><h2>Use it <em>locally.</em></h2>
-          <p>Start in the ruby-ir checkout with Rust, SQLite development files and Ruby with Prism. Add Z3 for solver-backed checks.</p>
-          <a class="secondary" data-repo="README.md#build" href="#guides">Build prerequisites ↗</a>
+    <section id="install" aria-labelledby="start">
+      <div class="wrap section">
+        <p class="label">02 &nbsp;/&nbsp; Quick start</p>
+        <div class="heading">
+          <h2 id="start">From GitHub <em>to your project.</em></h2>
+          <a class="secondary" data-repo="docs/agent-plugins.md" href="https://github.com/esshka/ruby-ir/blob/main/docs/agent-plugins.md">Setup guide ↗</a>
         </div>
-        <div>
-          <div class="choices" role="group" aria-label="Choose integration">
-            <button data-setup="cli" aria-pressed="true">CLI</button><button data-setup="claude" aria-pressed="false">Claude Code</button><button data-setup="codex" aria-pressed="false">Codex</button><button data-setup="mcp" aria-pressed="false">MCP</button>
-          </div>
-          <div class="shell">
-            <div class="file"><span id="shell-title">Terminal</span><button id="copy">Copy</button></div>
-            <pre><code id="commands"></code></pre>
-          </div>
-          <p class="note" id="instructions" aria-live="polite"></p>
-        </div>
+        <ol class="steps">
+          <li>
+            <div class="step"><h3>Install the CLI</h3>
+              <p>Run from any directory. You’ll need Rust, a C compiler, SQLite development files and Ruby with Prism.</p>
+            </div>
+            <div class="shell">
+              <div class="file"><span>Terminal</span><button data-copy="install-code" aria-label="Copy CLI installation commands">Copy</button></div>
+              <pre><code id="install-code">cargo install --locked --git https://github.com/esshka/ruby-ir.git ruby-ir
+ruby-ir --version</code></pre>
+            </div>
+          </li>
+          <li>
+            <div class="step"><h3>Index your Ruby project</h3>
+              <p>Run in the app root. Check the file and method counts, then reindex after edits. Keep <code>.ruby-ir/</code> private.</p>
+            </div>
+            <div class="shell">
+              <div class="file"><span>Application root</span><button data-copy="index-code" aria-label="Copy index commands">Copy</button></div>
+              <pre><code id="index-code">ruby-ir index .
+ruby-ir stats</code></pre>
+            </div>
+          </li>
+          <li>
+            <div class="step"><h3>Choose your workflow</h3>
+              <div class="choices" role="group" aria-label="Choose integration">
+                <button data-setup="claude" aria-pressed="true">Claude Code</button><button data-setup="codex" aria-pressed="false">Codex</button><button data-setup="cli" aria-pressed="false">CLI</button><button data-setup="mcp" aria-pressed="false">MCP</button>
+              </div>
+              <p id="instructions" aria-live="polite"></p>
+            </div>
+            <div class="shell">
+              <div class="file"><span id="shell-title">Terminal</span><button data-copy="commands" aria-label="Copy workflow commands">Copy</button></div>
+              <pre><code id="commands"></code></pre>
+            </div>
+          </li>
+          <li>
+            <div class="step"><h3 id="ask-title">Ask your first question</h3>
+              <p id="ask-tip"></p>
+            </div>
+            <div class="shell prompt">
+              <div class="file"><span id="prompt-label"></span><button data-copy="prompt" aria-label="Copy example">Copy</button></div>
+              <pre><code id="prompt"></code></pre>
+            </div>
+          </li>
+        </ol>
+        <p class="note">No project handy? <a data-repo="docs/walkthrough.md" href="#demo">Try the Spectrometer walkthrough ↗</a></p>
       </div>
     </section>
     <section class="wrap section grid" id="guides">
@@ -74,7 +115,7 @@
         <a href="#install" data-repo="docs/agent-plugins.md">Connect an AI agent <span>↗</span></a>
       </div>
     </section>
-    <noscript>This interactive example requires JavaScript. To build the CLI, run <code>cargo install --locked --path crates/cli</code> in the source checkout.</noscript>
+    <noscript>Enable JavaScript to switch examples, or read the <a href="https://github.com/esshka/ruby-ir#quick-start">complete quick start on GitHub</a>.</noscript>
   </main>
   <footer class="wrap"><a class="brand" href="#main"><img src="mark.svg" width="25" height="25" alt="">ruby-ir</a><span>MIT OR Apache-2.0</span><a href="#main">Back to top ↑</a></footer>
 </body>
