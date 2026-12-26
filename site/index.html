@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Local Ruby code intelligence for developers and AI agents. Trace values, plan features and check refactorings with Ruby IR.">
+  <title>ruby-ir — Ruby code intelligence for developers and agents</title>
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="wrap">
+    <a class="brand" href="#main"><img src="mark.svg" width="33" height="33" alt="">ruby-ir</a>
+    <nav aria-label="Main"><a href="#demo">Example</a><a href="#install">Install</a><a href="#guides">Guides</a></nav>
+    <a class="repo" href="#guides" data-repo="">GitHub <span aria-hidden="true">↗</span></a>
+  </header>
+  <main id="main">
+    <section class="hero wrap" aria-labelledby="title">
+      <div>
+        <p class="label"><span class="signal"></span> Local code intelligence &nbsp;/&nbsp; Ruby</p>
+        <h1 id="title">Read the code.<br><em>Trace the impact.</em></h1>
+        <p class="intro">Follow values and effects through Ruby methods. Give your AI agent the context to build new features and check refactorings against existing behavior.</p>
+        <div class="links"><a href="#install" class="button">Get started <span aria-hidden="true">↓</span></a><a class="secondary" href="#demo">Explore the example <span aria-hidden="true">→</span></a></div>
+      </div>
+      <figure><img src="crystal.svg" width="570" height="450" alt="An exploded ruby with three layers labeled syntax, flow and effects"></figure>
+    </section>
+    <div class="strip"><div class="wrap"><span>Rust + Prism</span><b>✳</b><span>Local SQLite</span><b>✳</b><span>JSON CLI</span><b>✳</b><span>MCP server</span><b>✳</b><span>Claude Code + Codex</span></div></div>
+    <section class="wrap section" id="demo">
+      <p class="label">01 &nbsp;/&nbsp; Interactive example</p>
+      <div class="heading"><h2>One codebase, <em>two questions.</em></h2>
+        <div class="toggle" role="group" aria-label="Example"><button data-example="feature" aria-pressed="true">Add a feature</button><button data-example="refactor" aria-pressed="false">Refactor</button></div>
+      </div>
+      <div class="sample">
+        <div class="source">
+          <div class="file"><span>spectrometer.rb</span><span>Ruby</span></div>
+          <pre><code id="code"></code></pre>
+        </div>
+        <div class="finding" aria-live="polite">
+          <p class="label" id="status"></p>
+          <h3 id="question"></h3>
+          <p id="answer"></p>
+          <div id="evidence"></div>
+          <a class="secondary" id="detail" href="#guides"></a>
+        </div>
+      </div>
+      <p class="note">Illustrative excerpts from a synthetic project. Switch scenarios to see the analysis. Your code stays off this page.</p>
+    </section>
+    <section id="install">
+      <div class="wrap section grid">
+        <div><p class="label">02 &nbsp;/&nbsp; Quick start</p><h2>Use it <em>locally.</em></h2>
+          <p>Start in the ruby-ir checkout with Rust, SQLite development files and Ruby with Prism. Add Z3 for solver-backed checks.</p>
+          <a class="secondary" data-repo="README.md#build" href="#guides">Build prerequisites ↗</a>
+        </div>
+        <div>
+          <div class="choices" role="group" aria-label="Choose integration">
+            <button data-setup="cli" aria-pressed="true">CLI</button><button data-setup="claude" aria-pressed="false">Claude Code</button><button data-setup="codex" aria-pressed="false">Codex</button><button data-setup="mcp" aria-pressed="false">MCP</button>
+          </div>
+          <div class="shell">
+            <div class="file"><span id="shell-title">Terminal</span><button id="copy">Copy</button></div>
+            <pre><code id="commands"></code></pre>
+          </div>
+          <p class="note" id="instructions" aria-live="polite"></p>
+        </div>
+      </div>
+    </section>
+    <section class="wrap section grid" id="guides">
+      <div><p class="label">03 &nbsp;/&nbsp; Field guide</p><h2>Go <em>deeper.</em></h2></div>
+      <div class="guides">
+        <a href="#demo" data-repo="docs/walkthrough.md">Trace your first method <span>↗</span></a>
+        <a href="#demo" data-repo="docs/feature-development.md">Build on existing behavior <span>↗</span></a>
+        <a href="#demo" data-repo="docs/row-equivalence.md">Check iterator lifetimes <span>↗</span></a>
+        <a href="#install" data-repo="docs/agent-plugins.md">Connect an AI agent <span>↗</span></a>
+      </div>
+    </section>
+    <noscript>This interactive example requires JavaScript. To build the CLI, run <code>cargo install --locked --path crates/cli</code> in the source checkout.</noscript>
+  </main>
+  <footer class="wrap"><a class="brand" href="#main"><img src="mark.svg" width="25" height="25" alt="">ruby-ir</a><span>MIT OR Apache-2.0</span><a href="#main">Back to top ↑</a></footer>
+</body>
+</html>

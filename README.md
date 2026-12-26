@@ -99,6 +99,15 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 ```
 
+## Project website
+
+Open [site/index.html](site/index.html) locally to preview the static landing page.
+For GitHub Pages, select **GitHub Actions** as the source in the repository's Pages
+settings. The [Pages workflow](.github/workflows/pages.yml) deploys on changes
+to the site on `main` or a manual run. It builds links from the repository slug
+and publishes only the landing page, CSS, JavaScript and two SVGs. No index,
+source checkout or generated analysis reports are part of the artifact.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow, guidance on

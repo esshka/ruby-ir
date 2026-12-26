@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 570 450" fill="none">
+  <title>A ruby decomposed into syntax, data flow and effects</title>
+  <defs>
+    <linearGradient id="light" x2=".72" y2="1">
+      <stop stop-color="#ffcdc5"/><stop offset=".42" stop-color="#ff8989"/><stop offset="1" stop-color="#e32347"/>
+    </linearGradient>
+    <linearGradient id="fire" x2=".84" y2=".7">
+      <stop stop-color="#ff757e"/><stop offset=".48" stop-color="#ea2646"/><stop offset="1" stop-color="#ae0839"/>
+    </linearGradient>
+    <linearGradient id="wine" x2=".12" y2="1">
+      <stop stop-color="#cf0c3a"/><stop offset="1" stop-color="#610024"/>
+    </linearGradient>
+    <linearGradient id="tip" x2=".8" y2=".9">
+      <stop stop-color="#ff6e77"/><stop offset=".6" stop-color="#d7073e"/><stop offset="1" stop-color="#820028"/>
+    </linearGradient>
+    <pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+      <path d="M0 0V4" stroke="#fff" opacity=".42"/>
+    </pattern>
+    <g id="pin"><circle r="5" fill="#fcf9f2" stroke="#af1c3a"/><circle r="2" fill="#af1c3a"/></g>
+  </defs>
+  <g stroke="#c8bfb4" stroke-width=".9">
+    <ellipse cx="280" cy="372" rx="143" ry="38" stroke-dasharray="3 4"/>
+    <ellipse cx="280" cy="372" rx="96" ry="25"/>
+    <path d="M280 19V426M37 300l493-136M44 166l482 135M77 372h402" stroke-dasharray="3 5"/>
+    <path d="M275 372h10m-5-5v10M76 222h10m-5-5v10M465 222h10m-5-5v10"/>
+  </g>
+  <g stroke="#af193d" stroke-width="1" stroke-dasharray="3 4" opacity=".65">
+    <path d="M110 138v54M163 173v55M281 188v57M393 172v56M448 138v54M171 247v43M281 278v46M389 247v43M223 270v37M342 270v37"/>
+  </g>
+  <g stroke="#a50a32" stroke-width="1.2" stroke-linejoin="round">
+    <!-- Bottom pavilion -->
+    <path d="M171 289 218 266 280 258 348 267 389 289 341 306 281 322 220 306Z" fill="#ff9d9c"/>
+    <path d="M171 289 281 322 389 289 280 382Z" fill="url(#tip)"/>
+    <path d="m171 289 49 17 60 76Z" fill="#ef3d57"/>
+    <path d="M220 306 281 322 280 382Z" fill="url(#light)"/>
+    <path d="M281 322 341 306 280 382Z" fill="url(#wine)"/>
+    <path d="M341 306 389 289 280 382Z" fill="#9f0d38"/>
+    <path d="M341 306 389 289 280 382Z" fill="url(#hatch)"/>
+    <path d="M171 289 280 258 389 289 281 322Z" fill="#f85c70" fill-opacity=".5"/>
+    <!-- Girdle -->
+    <path d="M110 191 163 155 280 142 393 155 448 191 393 227 281 244 163 227Z" fill="url(#light)"/>
+    <path d="M110 191 171 247 220 269 281 278 342 269 389 247 448 191 393 227 281 244 163 227Z" fill="url(#fire)"/>
+    <path d="M110 191 163 227 171 247Z" fill="#ffc3b9"/>
+    <path d="M163 227 220 269 171 247Z" fill="#ec224b"/>
+    <path d="M163 227 281 244 220 269Z" fill="url(#light)"/>
+    <path d="M220 269 281 244 281 278Z" fill="#f9385d"/>
+    <path d="M281 244 342 269 281 278Z" fill="#b50c37"/>
+    <path d="M281 244 393 227 342 269Z" fill="url(#wine)"/>
+    <path d="M342 269 393 227 389 247Z" fill="#f63955"/>
+    <path d="M393 227 448 191 389 247Z" fill="#7a002a"/>
+    <path d="M110 191 281 244 448 191 280 142Z" fill="#ed294b" fill-opacity=".33"/>
+    <path d="M110 191H448M163 155 393 227M163 227 393 155" stroke-opacity=".48"/>
+    <!-- Crown -->
+    <path d="M110 138 163 102 280 85 393 102 448 138 393 173 281 189 163 173Z" fill="url(#light)"/>
+    <path d="M110 138 169 87 280 109 163 173Z" fill="#ff9998"/>
+    <path d="M110 138 169 87 163 173Z" fill="url(#light)"/>
+    <path d="M163 173 213 109 281 189Z" fill="url(#fire)"/>
+    <path d="M213 109 280 120 281 189Z" fill="#ff9d94"/>
+    <path d="M280 120 347 109 281 189Z" fill="url(#fire)"/>
+    <path d="M347 109 393 173 281 189Z" fill="url(#wine)"/>
+    <path d="M347 109 391 87 393 173Z" fill="#f73a58"/>
+    <path d="M391 87 448 138 393 173Z" fill="url(#wine)"/>
+    <path d="M391 87 448 138 393 173Z" fill="url(#hatch)"/>
+    <path d="M169 87 213 65 280 56 347 65 391 87 347 109 280 120 213 109Z" fill="#ffd1c6"/>
+    <path d="M169 87 280 56 391 87 280 120Z" fill="url(#light)"/>
+    <path d="M169 87H391L280 120Z" fill="#ffaca4"/>
+    <path d="M213 65 347 109M347 65 213 109M280 56V120" stroke-opacity=".43"/>
+    <path d="M163 173 281 189 393 173M169 87 213 109 280 120 347 109 391 87" stroke="#ffdfcb"/>
+  </g>
+  <g stroke="#a81d37" stroke-width="1.1">
+    <path d="M347 65 379 33H477M163 227 112 278H24M342 306 402 344H531"/>
+    <use href="#pin" x="347" y="65"/><use href="#pin" x="163" y="227"/><use href="#pin" x="342" y="306"/>
+  </g>
+  <g fill="#761632" font-family="Menlo,Consolas,monospace" font-size="13" letter-spacing="1">
+    <text x="384" y="25">01 SYNTAX</text><text x="25" y="270">02 FLOW</text><text x="410" y="335">03 EFFECTS</text>
+  </g>
+</svg>
