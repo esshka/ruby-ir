@@ -4,37 +4,50 @@ Both hosts install the same [Ruby IR package](../plugins/ruby-ir) from their own
 
 ## Install the executable once
 
-Follow the [build prerequisites](../README.md#build). From the ruby-ir checkout, install into Cargo's bin directory and record the checkout path.
+Check the [prerequisites](../README.md#1-install-the-cli). Install the executable directly from the public repository. Both hosts share it.
 
 ```sh
-RUBY_IR_REPO="$PWD"
-cargo install --locked --path crates/cli
+cargo install --locked --git https://github.com/esshka/ruby-ir.git ruby-ir
 ruby-ir --version
 ruby-ir mcp --help
 ```
 
-Make sure the agent host can find `ruby-ir`, Ruby with Prism and, for solver queries, Z3 on its PATH. A GUI app can inherit a different environment from your shell. Restart the host after changing the environment. The plugin contains configuration and skills. It never downloads or builds a binary on startup.
+Check Prism with `ruby -rprism -e 'puts Prism::VERSION'`. If the gem is missing, run `gem install prism` for the Ruby version used by your project. For `verify`, `compare` and `propose`, check `z3 --version`.
+
+Make sure Cargo's bin directory (usually `~/.cargo/bin`) is on the agent's PATH. The agent host needs `ruby-ir`, Ruby with Prism and, for solver queries, Z3 on its PATH. A GUI app can inherit a different environment from your shell. Restart the host after changing the environment. The plugin contains configuration and skills. It never downloads or builds a binary on startup.
+
+Run `ruby-ir index .` and `ruby-ir stats` from your Ruby application root. Check the file and method counts. Keep `.ruby-ir/` in that application's ignore rules.
 
 ### Claude Code
 
 ```sh
-claude plugin marketplace add "$RUBY_IR_REPO"
+claude plugin marketplace add https://github.com/esshka/ruby-ir.git
 claude plugin install ruby-ir@ruby-ir-tools
 claude plugin details ruby-ir@ruby-ir-tools
 ```
 
-Open a new session in your Ruby application. Try `/ruby-ir:ruby-feature Add a peak query to Spectrometer` in the [walkthrough](walkthrough.md) project. For a session without installing the marketplace, start Claude Code with `claude --plugin-dir "$RUBY_IR_REPO/plugins/ruby-ir"`.
+Check for three skills and one MCP server. Open a new session in your Ruby application. Try `/ruby-ir:ruby-feature Add a peak query to Spectrometer` in the [walkthrough](walkthrough.md) project. Run `claude mcp list` in a trusted application directory to check the server. Claude Code can skip health checks in an untrusted directory.
 
 ### Codex
 
 ```sh
-codex plugin marketplace add "$RUBY_IR_REPO"
+codex plugin marketplace add https://github.com/esshka/ruby-ir.git
 codex plugin add ruby-ir@ruby-ir-tools
 codex plugin list --marketplace ruby-ir-tools --json
 codex mcp list
 ```
 
-Start a new session in the application. Select a skill with the skills picker or ask, for example, `Use $ruby-inspect to trace Mixer#dispense and its callers.` The [repo marketplace](../.agents/plugins/marketplace.json) points to the same package. The package uses the supported Codex compatibility manifest and shares the stdio configuration with Claude Code.
+Check for `"enabled": true` and an MCP entry for `ruby-ir`. Start a new session in the application. Select a skill with the skills picker or ask, for example, `Use $ruby-inspect to trace Mixer#dispense and its callers.` The [repo marketplace](../.agents/plugins/marketplace.json) points to the same package. The package uses the supported Codex compatibility manifest and shares the stdio configuration with Claude Code.
+
+### Local plugin development
+
+For an unpublished checkout, follow the [source build guide](../README.md#build).
+From the checkout root, install the local CLI with `cargo install --locked --path crates/cli`.
+Use the absolute path of the checkout instead of the HTTPS URL in the marketplace
+commands above. Both sources have the same marketplace name, so use a separate
+test profile if you already installed the public version. For a single Claude
+Code session, launch `claude --plugin-dir /absolute/path/to/ruby-ir/plugins/ruby-ir`
+from the application.
 
 ### Other MCP clients
 

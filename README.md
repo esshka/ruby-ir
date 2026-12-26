@@ -1,66 +1,86 @@
-# ruby-ir
+# <img src="site/mark.svg" width="32" alt=""> ruby-ir
 
-**ruby-ir** helps developers and AI agents build new features on existing Ruby codebases and refactor them safely. It indexes source locally and returns structured evidence about definitions, callers, state, control flow and effects. Use that evidence to decide what to reuse, where new behavior belongs and which existing contracts to preserve.
+**Understand existing Ruby code before you change it.** Find where a new feature
+belongs or check whether a refactoring changes behavior. Use the CLI directly
+or ask Claude Code or Codex to trace a method for you.
 
-- **Adding a feature?** [Follow a new requirement from existing entry points to an implementation and acceptance tests](docs/feature-development.md). Find an integration point, compare reuse options and check the impact on existing callers.
-- **Refactoring?** [Compare a helper extraction across snapshots](docs/behavioral-equivalence.md) or [generate implementations of a shared pattern](docs/pattern-realization.md). Review counterexamples and tradeoffs before editing.
+[Interactive example](https://esshka.github.io/ruby-ir/#demo) · [Quick start](#quick-start) · [Agent setup](docs/agent-plugins.md) · [Guides](#guides)
 
-The tool supplies facts, hypotheses and bounded checks. The developer or agent provides product requirements and makes the design decisions.
+## How it works
 
-The CLI parses source with Prism without booting the application. Analysis runs in Rust. Some checks use a local Z3 process. Generated patches are suggestions and are never applied by the CLI.
+| Step | What happens |
+| --- | --- |
+| **Index** | Prism parses Ruby files into a local SQLite snapshot without booting your app. |
+| **Trace** | Rust follows values through methods and blocks. The CLI returns JSON, and the plugins request the same evidence over MCP. |
+| **Decide** | You and your agent review source locations, assumptions and counterexamples before changing code. |
 
-## Claude Code and Codex
+## Quick start
 
-The [agent plugins](docs/agent-plugins.md) provide three skills for code inspection,
-feature development and refactoring. Both use the same local CLI and MCP server.
-Install the executable from this checkout with `cargo install --locked --path crates/cli`.
-Then follow the [Claude Code](docs/agent-plugins.md#claude-code) or
-[Codex](docs/agent-plugins.md#codex) setup. Other stdio clients can launch
-`ruby-ir mcp --root /path/to/project`.
+### 1. Install the CLI
 
-## Build
-
-Use a Rust toolchain supporting edition 2024, a C toolchain, SQLite development files and Ruby with the Prism gem. The included `.ruby-version` selects Ruby 3.4.9 for version managers. Install Z3 for `verify`, `compare`, `propose` and the full test suite. The guides use `jq` for display. The optional measurement scripts use Python 3.
-
-```sh
-ruby -rprism -e 'p [RUBY_VERSION, Prism::VERSION]'
-z3 --version
-cargo build --release --locked
-BIN="$PWD/target/release/ruby-ir"
-"$BIN" --help
-```
-
-Use `RUBY_IR_RUBY` or `RUBY_IR_Z3` to select an executable explicitly. The Prism worker is embedded in the binary. It runs in a Ruby subprocess, so changing the Ruby executable can change the index fingerprint.
-
-## Try it
-
-Start with the [self-contained walkthrough](docs/walkthrough.md) to create two small Ruby classes in a temporary directory. To analyze your own source, run these commands from its root using the absolute binary path defined above. Replace the sample symbol with one from your code.
+Run this from any directory with a current Rust toolchain, a C compiler, SQLite
+development files and Ruby with Prism. Only solver-backed checks require Z3.
 
 ```sh
-"$BIN" index .
-"$BIN" stats
-"$BIN" diagnostics
-"$BIN" explain 'Mixer#dispense'
-"$BIN" bindings 'Mixer#dispense'
-"$BIN" block-flow 'Mixer#dispense'
+cargo install --locked --git https://github.com/esshka/ruby-ir.git ruby-ir
+ruby-ir --version
 ```
 
-The root needs an `app/` or `lib/` directory. Use `Owner#method` for an instance method and `Owner.method` for a singleton method. Quote symbols in the shell. If you know only a selector, try `"$BIN" sites demand`.
+### 2. Index your Ruby project
 
-The default database is `.ruby-ir/index.sqlite3` relative to the working directory. Use `--db PATH` consistently to keep separate snapshots for different projects or revisions. Run `index` again after edits. Most queries read the last committed snapshot. Patch generation also requires matching files on disk.
+Run these commands in the application root containing `app/` or `lib/`.
+Check the file and method counts. Repeat `index` after edits to refresh changed files.
 
-**Keep source data local.** Indexes, query output, generated diffs and solver transcripts can contain application details. Choose a private database path or ignore the index directory in the analyzed repository. Check any output before sharing it. The ignore rules in this repository only apply inside this checkout.
+```sh
+ruby-ir index .
+ruby-ir stats
+```
 
-## Reading a result
+Keep `.ruby-ir/` out of version control. The index and reports can contain source code.
 
-Each successful command writes one JSON object to standard output. Its envelope identifies the API, stored IR version, analysis version and snapshot. The command-specific payload lives under `data`. A nonzero exit and a diagnostic on standard error indicate a failed command. A successful query can still report a missing symbol, an ambiguous definition or an unsupported analysis.
+### 3. Connect your agent
 
-1. Check the snapshot and the definition key. Reopened classes can have several definitions.
-2. Read the status and limitations before processing values or costs.
-3. Follow evidence back to the method, expression, source line and relevant assumptions.
-4. Keep a conditional conclusion attached to its contract. A similarity score or a short bounded run does not establish general equivalence.
+Pick your client. Both plugins start the MCP server included in the CLI.
+If you prefer the terminal, skip to step 4.
+
+**Claude Code**
+
+```sh
+claude plugin marketplace add https://github.com/esshka/ruby-ir.git
+claude plugin install ruby-ir@ruby-ir-tools
+claude plugin details ruby-ir@ruby-ir-tools
+```
+
+**Codex**
+
+```sh
+codex plugin marketplace add https://github.com/esshka/ruby-ir.git
+codex plugin add ruby-ir@ruby-ir-tools
+codex plugin list --marketplace ruby-ir-tools --json
+```
+
+### 4. Ask your first question
+
+Start a new session in the application. Replace `Spectrometer` with a class
+from your project or use the [sample project](docs/walkthrough.md).
+
+| Client | Try this |
+| --- | --- |
+| Claude Code | `/ruby-ir:ruby-feature Where can I add peak detection to Spectrometer without reading the stream twice?` |
+| Codex | `Use $ruby-feature to find where to add peak detection to Spectrometer without reading the stream twice.` |
+| Terminal | `ruby-ir explain 'Spectrometer#bands'` |
+
+In the sample, `bands` already returns the measured levels. Reusing
+`bands(device, channel, mode).max` reads the stream once. The related
+`coordinates` method inserts a zero that would give the wrong peak for
+negative readings. [See the implementation and tests →](docs/feature-development.md)
 
 ## Guides
+
+[Inspect a method](docs/walkthrough.md) · [Add a feature](docs/feature-development.md) · [Check a refactoring](docs/behavioral-equivalence.md) · [Troubleshoot plugins](docs/agent-plugins.md)
+
+<details>
+<summary>All analysis commands</summary>
 
 | Question | Command and guide |
 |---|---|
@@ -81,6 +101,46 @@ Each successful command writes one JSON object to standard output. Its envelope 
 | Is an iterator value still valid when a helper returns? | [Bounded trace verification](docs/row-equivalence.md) |
 
 The structural passes cover a broader set of methods than the verification and generation passes. The latter currently specialize in allocation loops and positional selection from an iterator. Read [the verification guide](docs/verification.md) for reproducible checks and model boundaries.
+
+</details>
+
+<details>
+<summary>Read a JSON result</summary>
+
+Use `Owner#method` for an instance method and `Owner.method` for a singleton method.
+If you only know a selector, try `ruby-ir sites demand`. A matching name
+identifies a possible caller. Verify dispatch in the source.
+
+A successful command returns one JSON object with version fields, a snapshot ID
+and a `data` payload. Check the status and limitations before using the result.
+Missing or ambiguous definitions and unsupported analyses can be successful
+queries. A bounded match leaves the general case open.
+
+The default database is `.ruby-ir/index.sqlite3` in the working directory.
+Use `--db PATH` consistently to separate projects or revisions. Patch generation
+also checks the source on disk. The CLI never applies a generated diff.
+
+</details>
+
+## Build
+
+To work on ruby-ir itself, clone the repository and build from the workspace
+root. The included `.ruby-version` selects Ruby 3.4.9 for version managers.
+The full test suite uses Z3. The [walkthrough](docs/walkthrough.md) uses
+`jq` and creates a small Ruby project in a temporary directory. The optional
+measurement scripts use Python 3.
+
+```sh
+git clone https://github.com/esshka/ruby-ir.git
+cd ruby-ir
+z3 --version
+cargo build --release --locked
+./target/release/ruby-ir --help
+```
+
+Use `RUBY_IR_RUBY` or `RUBY_IR_Z3` to select an executable explicitly. The
+embedded Prism worker runs in a Ruby subprocess. Changing the Ruby executable
+can change the index fingerprint.
 
 ## Workspace
 
