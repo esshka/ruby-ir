@@ -89,3 +89,17 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 ```
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow, guidance on
+writing reproducible examples, and the terms for contributions.
+
+## License
+
+You may use ruby-ir under either the [MIT License](LICENSE-MIT) or the
+[Apache License, Version 2.0](LICENSE-APACHE), at your option.
+The SPDX expression is `MIT OR Apache-2.0`.
+
+Running ruby-ir on a codebase does not change that codebase's license or
+require you to publish its source.
