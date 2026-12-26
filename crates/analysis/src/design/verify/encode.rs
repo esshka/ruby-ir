@@ -15,10 +15,10 @@ pub enum Sort {
 use Sort::*;
 
 pub struct Encoder<'a> {
-    pub report: &'a Report<'a>,
+    report: &'a Report<'a>,
     pub script: String,
     sorts: BTreeMap<usize, Sort>,
-    pub inputs: Vec<V>,
+    inputs: Vec<V>,
 }
 impl<'a> Encoder<'a> {
     pub fn new(report: &'a Report<'a>) -> Self {
@@ -29,6 +29,30 @@ impl<'a> Encoder<'a> {
     }
     pub fn boolean(&mut self, v: V) -> Result<String> {
         self.encode(v, Bool, 0)
+    }
+    /// The amount that a subtractive update removes from the carried value.
+    pub fn decrement(&mut self, mut out: V) -> Result<V> {
+        while let Term::Assignment { input, .. } = self.report.values[out.0].term {
+            out = input;
+        }
+        let Some(("-", _, right)) = simplify::binary(self.report, out) else {
+            return Err(Error::at("preview_mismatch", out));
+        };
+        self.int(right)?;
+        Ok(right)
+    }
+    /// Free values, each with the path on which it is observed. Encoding a
+    /// guard can add further free values.
+    pub fn guarded_inputs(&mut self, guards: &BTreeMap<usize, V>) -> Result<Vec<(V, Option<V>)>> {
+        let mut result: Vec<(V, Option<V>)> = vec![];
+        while let Some(&v) = self.inputs.get(result.len()) {
+            let guard = guards.get(&v.0).copied();
+            if let Some(g) = guard {
+                self.boolean(g)?;
+            }
+            result.push((v, guard));
+        }
+        Ok(result)
     }
     pub fn is_integer(&self, v: V) -> bool {
         self.sorts.get(&v.0) == Some(&Int)

@@ -1,13 +1,13 @@
 //! One SQLite file per project. No persisted derived facts or reference to the application DB.
 use anyhow::{Context, Result, ensure};
-use ir_core::{IR_VERSION, Located, Parsed};
+use ir_core::{IR_VERSION, Located, Parsed, SKIPPED};
 use rusqlite::{
     Connection, OpenFlags, OptionalExtension, Transaction, TransactionBehavior, params,
 };
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, path::Path, time::Duration};
 
-pub const SCHEMA_VERSION: i32 = 1;
+pub const SCHEMA_VERSION: i32 = 2;
 const APP: i32 = 1380075858;
 pub struct Database(Connection);
 pub struct Update<'a> {
@@ -18,15 +18,21 @@ pub struct Update<'a> {
 pub struct View<'a> {
     tx: Transaction<'a>,
     pub snapshot: String,
+    pub root: String,
 }
+/// Spelling lookups that do not load method payloads.
+pub struct Names<'a>(&'a Connection);
 pub type Manifest = BTreeMap<String, String>;
 
+fn version(c: &Connection) -> Result<(i32, i32)> {
+    let app = c.query_row("PRAGMA application_id", [], |r| r.get(0))?;
+    let ver = c.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    Ok((app, ver))
+}
 fn check(c: &Connection) -> Result<()> {
-    let app: i32 = c.query_row("PRAGMA application_id", [], |r| r.get(0))?;
-    let ver: i32 = c.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     ensure!(
-        app == APP && ver == SCHEMA_VERSION,
-        "not a compatible ruby-ir index; select a fresh --db"
+        version(c)? == (APP, SCHEMA_VERSION),
+        "not a compatible ruby-ir index; run `ruby-ir index` or select a fresh --db"
     );
     Ok(())
 }
@@ -44,6 +50,10 @@ impl Database {
             let empty:bool=tx.query_row("SELECT NOT EXISTS (SELECT 1 FROM sqlite_schema) AND (SELECT user_version FROM pragma_user_version)=0 AND (SELECT application_id FROM pragma_application_id)=0",[],|r|r.get(0))?;
             if empty {
                 tx.execute_batch(include_str!("schema.sql"))?
+            }
+            if version(&tx)? == (APP, 1) {
+                // The new IR version makes `begin` parse every file again, which fills the table.
+                tx.execute_batch(include_str!("constants.sql"))?
             }
             check(&tx)?;
             tx.commit()?;
@@ -98,13 +108,13 @@ impl Database {
     }
     pub fn view(&mut self) -> Result<View<'_>> {
         let tx = self.0.transaction()?;
-        let (snapshot, ver): (String, u32) = tx
-            .query_row("SELECT snapshot,ir_version FROM meta", [], |r| {
-                Ok((r.get(0)?, r.get(1)?))
+        let (snapshot, root, ver): (String, String, u32) = tx
+            .query_row("SELECT snapshot,root,ir_version FROM meta", [], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
             })
             .context("no committed index")?;
         ensure!(ver == IR_VERSION, "unsupported IR format; reindex first");
-        Ok(View { tx, snapshot })
+        Ok(View { tx, snapshot, root })
     }
 }
 impl Update<'_> {
@@ -118,6 +128,12 @@ impl Update<'_> {
             "INSERT INTO files VALUES (?1,?2,?3)",
             params![path, hash, serde_json::to_string(&parsed.diagnostics)?],
         )?;
+        let mut constant = self
+            .tx
+            .prepare_cached("INSERT INTO constants VALUES (?,?)")?;
+        for name in &parsed.constants {
+            constant.execute(params![path, name])?;
+        }
         let mut method=self.tx.prepare_cached("INSERT INTO methods(path,symbol,start_byte,line,limitation,payload) VALUES (?,?,?,?,?,?)")?;
         let mut site = self
             .tx
@@ -138,6 +154,14 @@ impl Update<'_> {
         }
         Ok(())
     }
+    /// Files that are in the snapshot without any definitions.
+    pub fn skipped(&self) -> Result<usize> {
+        Ok(self.tx.query_row(
+            "SELECT count(*) FROM files WHERE diagnostics LIKE '[\"' || ?1 || '%'",
+            [SKIPPED],
+            |r| r.get(0),
+        )?)
+    }
     pub fn commit(self, snapshot: &str) -> Result<()> {
         self.tx.execute(
             "INSERT OR REPLACE INTO meta VALUES (1,?,?,?,?)",
@@ -148,13 +172,8 @@ impl Update<'_> {
     }
 }
 impl View<'_> {
-    pub fn project_root(&self) -> Result<String> {
-        Ok(self
-            .tx
-            .query_row("SELECT root FROM meta", [], |r| r.get(0))?)
-    }
-    pub fn has_owner(&self, owner: &str) -> Result<bool> {
-        Ok(self.tx.query_row("SELECT EXISTS(SELECT 1 FROM methods WHERE substr(symbol,1,length(?1)+1) IN (?1 || '#',?1 || '.'))",[owner],|r|r.get(0))?)
+    pub fn names(&self) -> Names<'_> {
+        Names(&self.tx)
     }
     pub fn stats(&self) -> Result<Value> {
         Ok(self.tx.query_row("SELECT fingerprint,(SELECT count(*) FROM files),(SELECT count(*) FROM methods),(SELECT count(*) FROM calls),(SELECT count(*) FROM methods WHERE limitation IS NOT NULL),(SELECT count(*) FROM files WHERE diagnostics!='[]') FROM meta",[],|r|Ok(json!({
@@ -200,24 +219,6 @@ impl View<'_> {
         Ok(())
     }
 
-    /// A spelling inventory from the same snapshot as the method payloads.
-    pub fn symbol_counts(&self) -> Result<BTreeMap<String, usize>> {
-        let mut stmt = self
-            .tx
-            .prepare("SELECT symbol, count(*) FROM methods GROUP BY symbol ORDER BY symbol")?;
-        let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
-    }
-
-    /// Selector matches are candidates only. The caller detects truncation.
-    pub fn instance_symbols(&self, selector: &str, limit: usize) -> Result<Vec<String>> {
-        let mut stmt = self.tx.prepare(
-            "SELECT DISTINCT symbol FROM methods
-            WHERE substr(symbol, -length(?1)-1) = '#' || ?1 ORDER BY symbol LIMIT ?2",
-        )?;
-        let rows = stmt.query_map(params![selector, limit], |row| row.get(0))?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
-    }
     pub fn sites(&self, name: &str) -> Result<Vec<Value>> {
         let mut stmt=self.tx.prepare("SELECT m.symbol,m.path,c.line,c.receiver,c.ordinal,f.sha256 FROM calls c JOIN methods m ON c.method_id=m.id JOIN files f ON f.path=m.path WHERE c.name=? ORDER BY m.path,m.start_byte,c.ordinal")?;
         let data=stmt.query_map([name],|r|Ok(json!({"in":r.get::<_,String>(0)?,"path":r.get::<_,String>(1)?,"line":r.get::<_,usize>(2)?,"receiver":r.get::<_,Option<String>>(3)?,"ordinal":r.get::<_,usize>(4)?,"sha256":r.get::<_,String>(5)?})))?.collect::<rusqlite::Result<_>>()?;
@@ -234,5 +235,44 @@ impl View<'_> {
             result.push(json!({"path":r.get::<_,String>(0)?,"notes":notes}));
         }
         Ok(result)
+    }
+}
+impl Names<'_> {
+    /// A spelling inventory from the same snapshot as the method payloads.
+    pub fn symbol_counts(&self) -> Result<BTreeMap<String, usize>> {
+        let mut stmt = self
+            .0
+            .prepare("SELECT symbol, count(*) FROM methods GROUP BY symbol ORDER BY symbol")?;
+        let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Selector matches are candidates only. The caller detects truncation.
+    pub fn instance_symbols(&self, selector: &str, limit: usize) -> Result<Vec<String>> {
+        let mut stmt = self.0.prepare(
+            "SELECT DISTINCT symbol FROM methods
+            WHERE substr(symbol, -length(?1)-1) = '#' || ?1 ORDER BY symbol LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(params![selector, limit], |row| row.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+    /// Ruby can find a constant through any enclosing module or ancestor. The
+    /// index cannot resolve ancestors, so each definition with this last segment counts.
+    pub fn constant_in_use(&self, name: &str) -> Result<bool> {
+        Ok(self.0.query_row(
+            "SELECT EXISTS(SELECT 1 FROM constants
+            WHERE name = ?1 OR substr(name, -length(?1)-2) = '::' || ?1)",
+            [name],
+            |r| r.get(0),
+        )?)
+    }
+    /// A call without an indexed definition can still reach an accessor or a macro.
+    pub fn selector_in_use(&self, name: &str) -> Result<bool> {
+        Ok(self.0.query_row(
+            "SELECT EXISTS(SELECT 1 FROM methods WHERE substr(symbol, -length(?1)-1) IN ('#' || ?1, '.' || ?1))
+            OR EXISTS(SELECT 1 FROM calls WHERE name = ?1)",
+            [name],
+            |r| r.get(0),
+        )?)
     }
 }

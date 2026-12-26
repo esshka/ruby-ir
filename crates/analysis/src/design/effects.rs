@@ -3,7 +3,7 @@
 use super::ir::{Report, Term, ValueId};
 use ir_core::{BindingId, ExprId, Method, Op, ScopeId};
 use serde::Serialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Serialize)]
 pub struct Observation {
@@ -31,6 +31,8 @@ pub struct Candidate {
 pub struct Catalog {
     pub candidates: BTreeMap<String, Vec<Candidate>>,
     pub truncated: bool,
+    /// Indexed callees below the lookup depth. Their effects are not known.
+    pub unresolved: BTreeSet<String>,
 }
 
 // A spelling is only a reason to withhold a rewrite, never proof of an effect.
@@ -52,13 +54,23 @@ fn volatile_hint(name: &str) -> bool {
     ) || name.ends_with('!')
 }
 
+// Forms such as `self.count += 1`, `@@total = 0` or `@a, @b = 1, 2`.
+fn writes_state(prism_kind: &str) -> bool {
+    (prism_kind.ends_with("_write_node") || prism_kind.ends_with("_target_node"))
+        && !prism_kind.starts_with("local_variable_")
+        && !matches!(
+            prism_kind,
+            "multi_write_node" | "multi_target_node" | "match_write_node"
+        )
+}
+
 pub fn summarize(m: &Method) -> Summary {
     let mut observations = vec![];
     let mut direct_state_write = false;
     let mut unknown = false;
     let mut field_read = false;
     let mut volatile = false;
-    let mut dependencies = std::collections::BTreeSet::new();
+    let mut dependencies = BTreeSet::new();
     for (i, e) in m.arena.exprs.iter().enumerate() {
         let mut record = |kind, name: &str| {
             observations.push(Observation {
@@ -123,6 +135,7 @@ pub fn summarize(m: &Method) -> Summary {
             }
             Op::Opaque { prism_kind, .. } => {
                 unknown = true;
+                direct_state_write |= writes_state(prism_kind);
                 record("opaque", prism_kind);
             }
             Op::Yield { .. } => {
@@ -294,22 +307,22 @@ pub fn groups<'a>(m: &Method, r: &Report<'a>, catalog: &Catalog) -> Vec<Group<'a
             .collect();
         let mut writer = false;
         let mut volatile = volatile_hint(name);
-        let mut blocking_symbols = std::collections::BTreeSet::new();
-        for (_, defs) in &candidates {
-            for d in *defs {
-                let children = d
-                    .summary
-                    .lexical_dependencies
-                    .iter()
-                    .filter_map(|dep| catalog.candidates.get(dep))
-                    .flatten();
-                for hit in std::iter::once(d).chain(children) {
-                    if hit.summary.direct_state_write || hit.summary.stability == "volatile_hint" {
-                        blocking_symbols.insert(hit.symbol.clone());
-                        writer |= hit.summary.direct_state_write;
-                        volatile |= hit.summary.stability == "volatile_hint";
-                    }
-                }
+        let mut incomplete = catalog.truncated;
+        let mut blocking_symbols = BTreeSet::new();
+        let mut visited = BTreeSet::new();
+        let mut pending: Vec<_> = candidates.iter().flat_map(|(_, defs)| *defs).collect();
+        while let Some(hit) = pending.pop() {
+            if !visited.insert(&hit.key) {
+                continue;
+            }
+            if hit.summary.direct_state_write || hit.summary.stability == "volatile_hint" {
+                blocking_symbols.insert(hit.symbol.clone());
+                writer |= hit.summary.direct_state_write;
+                volatile |= hit.summary.stability == "volatile_hint";
+            }
+            for dep in &hit.summary.lexical_dependencies {
+                incomplete |= catalog.unresolved.contains(dep);
+                pending.extend(catalog.candidates.get(dep).into_iter().flatten());
             }
         }
         let status = if writer {
@@ -318,7 +331,7 @@ pub fn groups<'a>(m: &Method, r: &Report<'a>, catalog: &Catalog) -> Vec<Group<'a
             "volatile_hint"
         } else if !barriers.is_empty() {
             "interference"
-        } else if catalog.truncated {
+        } else if incomplete {
             "incomplete_lookup"
         } else {
             "conditional"

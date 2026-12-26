@@ -84,16 +84,35 @@ fn stale_calls_are_removed_and_reopened_classes_are_ambiguous() {
     assert_eq!(p.ok(&["explain", "A#renamed"])["data"]["status"], "missing");
     assert_eq!(p.ok(&["sites", "x"])["data"]["sites"], json!([]));
 }
+#[cfg(unix)]
+fn worker_that_dies_after_handshake(p: &Project) -> std::path::PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let path = p.0.path().join("ruby");
+    fs::write(
+        &path,
+        "#!/bin/sh\necho '{\"protocol\":3,\"ruby\":\"0\",\"prism\":\"0\"}'\nread -r line\n",
+    )
+    .unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    path
+}
+#[cfg(unix)]
 #[test]
-fn syntax_failure_rolls_back_whole_batch() {
+fn dead_worker_rolls_back_whole_batch() {
     let p = Project::new();
     p.write("a.rb", "def old; ok; end");
     let base = p.index();
     p.write("a.rb", "def new; foo; end");
-    p.write("z.rb", "def bad(");
-    let out = p.invoke("index.sqlite3", &["index"]);
+    let out = Command::new(env!("CARGO_BIN_EXE_ruby-ir"))
+        .arg("--db")
+        .arg(p.0.path().join("index.sqlite3"))
+        .arg("index")
+        .arg(p.0.path())
+        .env("RUBY_IR_RUBY", worker_that_dies_after_handshake(&p))
+        .output()
+        .unwrap();
     assert!(!out.status.success());
-    assert!(String::from_utf8_lossy(&out.stderr).contains("z.rb"));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("worker exited"));
     let read = p.ok(&["explain", "Object#old"]);
     assert_eq!(read["snapshot"], base["snapshot"]);
     assert_eq!(read["data"]["status"], "unique");
@@ -197,7 +216,7 @@ fn opaque_database_is_never_reinitialized() {
 
 fn definition(p: &Project, query: &str, symbol: &str) -> Value {
     let v = p.ok(&[query, symbol]);
-    assert_eq!(v["ir_version"], 2);
+    assert_eq!(v["ir_version"], 3);
     assert_eq!(v["data"]["status"], "unique");
     v["data"]["definitions"][0].clone()
 }
@@ -582,7 +601,7 @@ fn symbolic(src: &str, iterations: &str) -> Value {
     let args = ["provenance", "Object#f", "--iterations", iterations];
     let result = p.ok(&args);
     assert_eq!(result, p.ok(&args));
-    assert_eq!(result["analysis_version"], 16);
+    assert_eq!(result["analysis_version"], 17);
     let report = &result["data"]["definitions"][0]["provenance"];
     assert_eq!(report["status"], "modeled", "{report}");
     report.clone()

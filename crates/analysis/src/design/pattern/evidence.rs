@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 fn shape(m: &Method, id: ExprId) -> Value {
     match &m.arena.exprs[id.0].op {
         Op::Read { binding, .. } => json!({"kind":"binding","binding":binding}),
-        Op::Group { form, items } => {
+        Op::Group { form, items, .. } => {
             let bindings: Vec<_> = items
                 .iter()
                 .map(|item| match m.arena.exprs[item.0].op {
@@ -36,7 +36,7 @@ pub(super) fn describe(m: &Method, arena: &Arena, root: &Tree) -> Value {
     while let Some(t) = stack.pop() {
         stack.extend(t.children.iter().rev());
         let Some(id) = t.expr else {
-            if arena.terms[t.term].head["kind"] == "scope" {
+            if arena.head(t.term)["kind"] == "scope" {
                 internal.insert(t.scope.0);
                 let params: Vec<_> = a.scopes[t.scope.0]
                     .bindings

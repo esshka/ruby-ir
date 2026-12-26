@@ -185,6 +185,25 @@ impl Model {
         }
     }
 
+    fn report(&self, m: &Method, d: &super::Discovery, req: Request<'_>) -> Value {
+        let scenarios: Vec<_> = alternatives(&self.allocation, req)
+            .iter()
+            .map(|plan| self.project(d, plan))
+            .collect();
+        let units: Vec<_> = d
+            .units
+            .iter()
+            .map(|u| {
+                json!({"id":u.id,"kind":u.kind,"lines":u.lines,"roots":u.roots,
+            "inputs":u.inputs,"outputs":u.outputs,"contract_roles":u.contract_roles})
+            })
+            .collect();
+        json!({"status":"modeled","model":d.metadata["model"],"source":m.symbol.0.split_once('#').map(|(owner,_)|owner),
+            "target":self.target,"allocation":self.allocation,"units":units,"bindings":d.metadata["bindings"],"edges":d.edges,
+            "contract":d.metadata["state_contracts"][0],"stability_groups":d.metadata["stability_groups"],
+            "lookup_truncated":d.metadata["lookup_truncated"],"scenarios":scenarios})
+    }
+
     pub(super) fn custom(
         &self,
         d: &super::Discovery,
@@ -211,22 +230,5 @@ pub fn evaluate(m: &Method, catalog: &Catalog, index: &Inventory, req: Request<'
         Ok(model) => model,
         Err(reason) => return skipped(reason),
     };
-    let a = &model.allocation;
-    let target = &model.target;
-    let scenarios: Vec<_> = alternatives(a, req)
-        .iter()
-        .map(|plan| model.project(&d, plan))
-        .collect();
-    let units: Vec<_> = d
-        .units
-        .iter()
-        .map(|u| {
-            json!({"id":u.id,"kind":u.kind,"lines":u.lines,"roots":u.roots,
-        "inputs":u.inputs,"outputs":u.outputs,"contract_roles":u.contract_roles})
-        })
-        .collect();
-    json!({"status":"modeled","model":d.metadata["model"],"source":m.symbol.0.split_once('#').map(|(owner,_)|owner),
-        "target":target,"allocation":a,"units":units,"bindings":d.metadata["bindings"],"edges":d.edges,
-        "contract":d.metadata["state_contracts"][0],"stability_groups":d.metadata["stability_groups"],
-        "lookup_truncated":d.metadata["lookup_truncated"],"scenarios":scenarios})
+    model.report(m, &d, req)
 }

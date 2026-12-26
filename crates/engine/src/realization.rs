@@ -133,18 +133,27 @@ impl Edit<'_> {
     }
 }
 
-fn check_names(view: &View<'_>, owner: &str, src: &str, v: &Variant, plan: &Plan) -> Result<()> {
+// Inheritance is unknown, so a name that occurs anywhere can be the one that
+// the generated code would replace or hide.
+fn check_names(view: &View<'_>, src: &str, v: &Variant, plan: &Plan) -> Result<()> {
     if let Some(name) = &v.helper {
         ensure!(
-            view.find(&format!("{owner}#{name}"))?.is_empty() && plan.loader != *name,
+            !src.contains(name) && !view.names().selector_in_use(name)? && plan.loader != *name,
             "helper_already_exists"
+        );
+        // A listed method becomes a singleton method, but the new helper does not.
+        ensure!(
+            src.lines()
+                .map(|l| l.split('#').next().unwrap_or("").trim())
+                .all(|l| !l.contains("module_function") || l == "module_function"),
+            "module_function_list"
         );
     }
     for name in &v.constants {
         ensure!(
             name.starts_with(|c: char| c.is_ascii_uppercase())
                 && !src.contains(name)
-                && !view.has_owner(&format!("{owner}::{name}"))?,
+                && !view.names().constant_in_use(name)?,
             "constant_collision"
         );
     }
@@ -289,7 +298,7 @@ pub(super) fn query(
         Ok(p) => p,
         Err(reason) => return skip(reason),
     };
-    let root = std::path::PathBuf::from(view.project_root()?).canonicalize()?;
+    let root = std::path::Path::new(&view.root).canonicalize()?;
     let src = proposals::source(&root, l)?;
     let edit = match prepare(&src, [l, r], &plan) {
         Ok(e) => e,
@@ -312,7 +321,7 @@ pub(super) fn query(
         );
         let key = strategy.name();
         let mut check = || -> Result<_> {
-            check_names(view, owner, &src, &v, &plan)?;
+            check_names(view, &src, &v, &plan)?;
             let (changed, patch) = edit.apply(&v);
             let parsed = prism.parse(edit.path, &changed)?;
             let costs = check_generated(&edit, &changed, original, &parsed.methods, &v, &plan)?;

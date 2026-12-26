@@ -6,7 +6,7 @@ pub mod design;
 pub use block_flow::{BlockFlow, Provenance, block_flow, provenance};
 mod flow;
 pub use flow::flow;
-pub const ANALYSIS_VERSION: u32 = 16;
+pub const ANALYSIS_VERSION: u32 = 17;
 
 #[derive(Serialize)]
 pub struct Usage {

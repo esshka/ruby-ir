@@ -12,7 +12,7 @@ The [mixer](walkthrough.md) repeatedly calls `pump.demand`. Replacing the condit
 
 [Effect analysis](../crates/analysis/src/design/effects.rs) inventories visible state writes, dynamic sends and lexical dependencies. An explicit setter or an instance variable assignment gives direct evidence. The absence of a direct write leaves open effects in callees. Receiver previews and matching selectors are hints for lookup. Runtime dispatch may depend on inheritance, an included module or a changed receiver.
 
-A candidate stability group relates observations of the same selector on a compatible receiver inside an activation. Inspect the receiver binding, source lines, value IDs, possible definitions, barriers and blocking symbols. A matching definition can expose a write that contradicts the proposed assumption. An incomplete catalog cannot certify purity.
+A candidate stability group relates observations of the same selector on a compatible receiver inside an activation. Inspect the receiver binding, source lines, value IDs, possible definitions, barriers and blocking symbols. A matching definition can expose a write that contradicts the proposed assumption. An incomplete catalog cannot certify purity. A callee below the lookup depth gives the status `incomplete_lookup`.
 
 For `demand` the sample has three sites. A valid stability contract would require the same dispatch, the same result within one activation, no observable effects of extra calls and no intervening mutation that changes the answer. A different pump on the next activation can have a different demand. A method that consumes a queue, increments a counter or consults changing external state is a poor candidate even when the calls look identical.
 

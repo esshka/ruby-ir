@@ -146,7 +146,7 @@ fn trace(m: &Method, p: &Program<'_>, model: &Model, end: usize) -> Result<Value
     }
     let mut inputs = vec![];
     for &(v, guard) in &p.inputs {
-        let value = &p.encoder.report.values[v.0];
+        let value = &p.report.values[v.0];
         if matches!(value.term, Term::Current { .. }) {
             continue;
         }

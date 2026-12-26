@@ -1,6 +1,6 @@
 //! Batch Prism bridge. Only the adapter is embedded. Project Ruby is never executed.
-use anyhow::{Context, Result, bail, ensure};
-use ir_core::{Frontend, Handshake, Input, Parsed, WIRE_VERSION, digest};
+use anyhow::{Context, Result, ensure};
+use ir_core::{Frontend, Handshake, Input, Parsed, Rejected, WIRE_VERSION, digest};
 use std::{
     io::{BufRead, BufReader, Write},
     process::{Child, ChildStdout, Command, Stdio},
@@ -15,7 +15,8 @@ impl Prism {
     pub fn start() -> Result<Self> {
         let ruby = std::env::var_os("RUBY_IR_RUBY").unwrap_or_else(|| "ruby".into());
         let mut child = Command::new(ruby)
-            .args(["-e", WORKER])
+            // Without a locale Ruby reads stdin as US-ASCII and rejects UTF-8 source.
+            .args(["-EUTF-8:UTF-8", "-e", WORKER])
             .env_remove("RUBYOPT")
             .env_remove("RUBYLIB")
             .stdin(Stdio::piped())
@@ -64,7 +65,8 @@ impl Frontend for Prism {
             .write_all(&s)?;
         let mut resp: serde_json::Value = serde_json::from_str(&self.line()?)?;
         if let Some(e) = resp.get("error") {
-            bail!("Prism: {e}")
+            let reason = e.as_str().unwrap_or("unknown error");
+            return Err(Rejected(format!("Prism: {reason}")).into());
         }
         let parsed: Parsed = serde_json::from_value(resp["ok"].take())?;
         parsed.validate(text)?;

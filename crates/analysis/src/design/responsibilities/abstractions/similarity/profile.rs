@@ -2,7 +2,7 @@
 //! lookups. Anonymous slots and sends are numbered in first-occurrence order.
 use super::super::{
     Discovery, Kind, describe,
-    groups::{Graph, Group},
+    groups::{Graph, Group, Link},
 };
 use ir_core::{BindingId, Method, Op, Role};
 use serde_json::{Value, json};
@@ -32,7 +32,7 @@ fn binding_kind(m: &Method, graph: &Graph<'_>, g: &Group, b: usize) -> &'static 
     if g.states.contains(&b) {
         return "state";
     }
-    if graph.slots.contains_key(&b) {
+    if graph.is_carried(b) {
         return "carried";
     }
     let slot = &m.arena.bindings[b];
@@ -147,7 +147,11 @@ impl Builder {
                 format!("{form}({text})")
             }
             Op::Literal { form, .. } => form.clone(),
-            Op::Group { form, items } => format!("{form}({})", items.len()),
+            // Constant names and heredoc tags are spelling, like other literals.
+            Op::Group { form, token, items } => match token.as_deref() {
+                Some(t) if form == "range_node" => format!("{form}({t})"),
+                _ => format!("{form}({})", items.len()),
+            },
             Op::Block { .. } => "block".into(),
             Op::Yield { args } => format!("yield({})", args.len()),
             Op::And { .. } => "and".into(),
@@ -157,19 +161,16 @@ impl Builder {
     }
 
     fn edges(&mut self, m: &Method, graph: &Graph<'_>, g: &Group, kinds: &[String]) {
-        for (id, e) in graph.edges.iter().enumerate() {
-            let from = g.has(e.from);
-            let to = g.has(e.to);
-            let (channel, direction) = match (from, to) {
-                (true, true) => ("flow", "internal"),
-                (false, true) => ("context", "in"),
-                (true, false) => ("context", "out"),
-                _ => continue,
+        for (_, e, link) in graph.links(g) {
+            let (channel, direction) = match link {
+                Link::Internal => ("flow", "internal"),
+                Link::In => ("context", "in"),
+                Link::Out => ("context", "out"),
             };
             let operand = e
                 .binding
                 .map(|b| binding_kind(m, graph, g, b))
-                .or_else(|| graph.d.edges[id]["condition"].as_str())
+                .or(e.condition)
                 .unwrap_or("-");
             self.add(
                 channel,
@@ -238,13 +239,13 @@ pub struct Profile {
 impl Profile {
     pub(super) fn build(
         m: &Method,
+        d: &Discovery,
         graph: &Graph<'_>,
         g: &Group,
         id: usize,
         kinds: &[String],
     ) -> Self {
-        let d = graph.d;
-        let entry = describe(m, graph, g);
+        let entry = describe(m, d, graph, g);
         let mut b = Builder::default();
         let mut units = vec![];
         let mut lines = BTreeSet::new();
@@ -344,7 +345,7 @@ impl Profile {
         let positions: BTreeMap<_, _> =
             g.members.keys().enumerate().map(|(i, &u)| (u, i)).collect();
         let mut wiring = vec![];
-        for (i, edge) in graph.edges.iter().enumerate() {
+        for (_, edge, _) in graph.links(g) {
             if let (Some(&from), Some(&to)) = (positions.get(&edge.from), positions.get(&edge.to)) {
                 let slot = edge.binding.map(|x| number(&mut b.bindings, x));
                 wiring.push((
@@ -352,7 +353,7 @@ impl Profile {
                     to,
                     edge.kind.to_owned(),
                     slot,
-                    d.edges[i]["condition"].as_str().unwrap_or("").to_owned(),
+                    edge.condition.unwrap_or("").to_owned(),
                 ));
             }
         }

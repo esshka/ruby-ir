@@ -23,7 +23,7 @@ In the sample, the guard and exit remain at the call site. The inner decision pr
 
 ## Generate and reparse
 
-[The engine](../crates/engine/src/proposals.rs) checks the selected definition against the current file, validates the helper name and proposed location, constructs both sources in memory and parses them with Prism. It compares each resulting implementation against the original. Stale content, ambiguous ownership, unsupported syntax and name conflicts can prevent a proposal.
+[The engine](../crates/engine/src/proposals.rs) checks the selected definition against the current file, validates the helper name and proposed location, constructs both sources in memory and parses them with Prism. It compares each resulting implementation against the original. Stale content, ambiguous ownership, unsupported syntax and name conflicts can prevent a proposal. Any indexed class, module or constant with the same last name segment is a conflict, because Ruby can find it through an enclosing module or an ancestor. The helper needs autoloading, so a project without `app/` gets no proposal.
 
 * `pass_object` passes the receiver and available stock. It preserves the branch-dependent getter call.
 * `pass_value` passes a scalar observation. This can shorten the trace and requires a stability contract when the second call matters.

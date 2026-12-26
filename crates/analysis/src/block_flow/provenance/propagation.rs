@@ -88,7 +88,7 @@ impl<'a> Engine<'a> {
                     right: rhs,
                 }
             }
-            Op::Group { form, items } => {
+            Op::Group { form, token, items } => {
                 if matches!(
                     form.as_str(),
                     "statements_node" | "parentheses_node" | "implicit_node"
@@ -97,6 +97,7 @@ impl<'a> Engine<'a> {
                 }
                 Term::Group {
                     form,
+                    token: token.as_deref(),
                     items: items
                         .iter()
                         .map(|&i| self.value(i))
@@ -237,6 +238,7 @@ impl<'a> Engine<'a> {
                             Some(id),
                             Term::Group {
                                 form: "jump_arguments",
+                                token: None,
                                 items,
                             },
                         )?

@@ -3,8 +3,8 @@ use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-pub const IR_VERSION: u32 = 2;
-pub const WIRE_VERSION: u32 = 2;
+pub const IR_VERSION: u32 = 3;
+pub const WIRE_VERSION: u32 = 3;
 
 pub fn digest(bytes: impl AsRef<[u8]>) -> String {
     format!("{:x}", Sha256::digest(bytes.as_ref()))
@@ -48,9 +48,19 @@ pub struct Method {
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Parsed {
     pub methods: Vec<Method>,
+    /// Qualified names of classes, modules and assigned constants.
+    pub constants: Vec<String>,
     pub diagnostics: Vec<String>,
 }
 impl Parsed {
+    /// Keep the file in the snapshot, so its absence from answers has a reason.
+    pub fn skipped(reason: &Rejected) -> Self {
+        Self {
+            methods: vec![],
+            constants: vec![],
+            diagnostics: vec![format!("{SKIPPED}{reason}")],
+        }
+    }
     pub fn validate(&self, src: &str) -> Result<()> {
         for m in &self.methods {
             m.validate()?;
@@ -65,6 +75,18 @@ impl Parsed {
         Ok(())
     }
 }
+pub const SKIPPED: &str = "skipped: ";
+
+/// One source cannot be lowered. The frontend can continue with other files.
+#[derive(Debug)]
+pub struct Rejected(pub String);
+impl std::fmt::Display for Rejected {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+impl std::error::Error for Rejected {}
+
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Handshake {
     pub protocol: u32,

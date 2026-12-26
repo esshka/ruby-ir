@@ -51,7 +51,7 @@ fn profiles_for(m: &Method, d: &super::Discovery) -> Result<Vec<Profile>, Value>
     Ok(groups
         .iter()
         .enumerate()
-        .map(|(id, g)| Profile::build(m, &graph, g, id, &kinds))
+        .map(|(id, g)| Profile::build(m, d, &graph, g, id, &kinds))
         .collect())
 }
 
