@@ -4,13 +4,15 @@ Both hosts install the same [Ruby IR package](../plugins/ruby-ir) from their own
 
 ## Install the executable once
 
-Check the [prerequisites](../README.md#1-install-the-cli). Install the executable directly from the public repository. Both hosts share it.
+Check the [prerequisites](../README.md#1-install-the-cli). Install [ruby-ir-cli](https://crates.io/crates/ruby-ir-cli) from crates.io. Both hosts share the same executable.
 
 ```sh
-cargo install --locked --git https://github.com/esshka/ruby-ir.git ruby-ir-cli
+cargo install --locked ruby-ir-cli
 ruby-ir --version
 ruby-ir mcp --help
 ```
+
+To use the latest GitHub revision instead, run `cargo install --locked --git https://github.com/esshka/ruby-ir.git ruby-ir-cli`. The marketplace commands below work with either installation.
 
 Check Prism with `ruby -rprism -e 'puts Prism::VERSION'`. If the gem is missing, run `gem install prism` for the Ruby version used by your project. For `verify`, `compare` and `propose`, check `z3 --version`.
 

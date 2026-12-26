@@ -145,9 +145,15 @@ function renderCommands(code, lines) {
     code.append(row);
   });
 }
-for (const id of ["install-code", "index-code"]) {
-  const code = document.getElementById(id);
-  renderCommands(code, code.textContent.split("\n"));
+const indexCommands = select("#index-code");
+renderCommands(indexCommands, indexCommands.textContent.split("\n"));
+function chooseSource(id) {
+  const source = id === "github" ? `--git ${repository} ` : "";
+  renderCommands(select("#install-code"), [
+    `cargo install --locked ${source}ruby-ir-cli`,
+    "ruby-ir --version"
+  ]);
+  select('[data-copy="install-code"]').textContent = "Copy";
 }
 function chooseSetup(id) {
   const setup = quickstart[id];
@@ -161,7 +167,7 @@ function chooseSetup(id) {
     button.textContent = "Copy";
   }
 }
-for (const [key,render] of [["example",chooseExample],["setup",chooseSetup]]) {
+for (const [key,render] of [["example",chooseExample],["source",chooseSource],["setup",chooseSetup]]) {
   const buttons = document.querySelectorAll("[data-" + key + "]");
   buttons.forEach(button => button.addEventListener("click", () => {
     buttons.forEach(other => other.setAttribute("aria-pressed", String(other === button)));

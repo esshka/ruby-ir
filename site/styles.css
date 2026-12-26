@@ -92,7 +92,7 @@ h3 {font-size:clamp(1.7rem,2.5vw,2.1rem);letter-spacing:-.042em;line-height:1.12
 .step:before {content:counter(step,decimal-leading-zero);position:absolute;left:0;top:-1px;width:33px;height:33px;display:grid;place-content:center;color:var(--red);font:600 .8rem var(--mono);border:1px solid #c89f9c;border-radius:50%}
 .step h3 {font-size:clamp(1.32rem,2.1vw,1.62rem)}
 .step code {font-size:.88em}
-#install .note a {color:var(--red);text-decoration:underline;text-underline-offset:3px}
+#install .note a,.step p a {color:var(--red);text-decoration:underline;text-underline-offset:3px}
 .choices {flex-wrap:wrap;gap:4px 21px;margin:13px 0 8px}
 .choices button {padding:4px 0;border-bottom:2px solid transparent}
 .choices [aria-pressed=true] {color:var(--red);border-color:currentColor}

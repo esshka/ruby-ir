@@ -65,17 +65,20 @@
       <div class="wrap section">
         <p class="label">02 &nbsp;/&nbsp; Quick start</p>
         <div class="heading">
-          <h2 id="start">From GitHub <em>to your project.</em></h2>
+          <h2 id="start">Start in <em>four steps.</em></h2>
           <a class="secondary" data-repo="docs/agent-plugins.md" href="https://github.com/esshka/ruby-ir/blob/main/docs/agent-plugins.md">Setup guide ↗</a>
         </div>
         <ol class="steps">
           <li>
             <div class="step"><h3>Install the CLI</h3>
-              <p>Run from any directory. You’ll need Rust, a C compiler, SQLite development files and Ruby with Prism.</p>
+              <div class="choices" role="group" aria-label="CLI installation source">
+                <button data-source="registry" aria-pressed="true">crates.io</button><button data-source="github" aria-pressed="false">GitHub</button>
+              </div>
+              <p>Install <a href="https://crates.io/crates/ruby-ir-cli">ruby-ir-cli</a> with Rust, a C compiler and SQLite development files. Use Ruby with Prism for indexing.</p>
             </div>
             <div class="shell">
               <div class="file"><span>Terminal</span><button data-copy="install-code" aria-label="Copy CLI installation commands">Copy</button></div>
-              <pre><code id="install-code">cargo install --locked --git https://github.com/esshka/ruby-ir.git ruby-ir-cli
+              <pre><code id="install-code">cargo install --locked ruby-ir-cli
 ruby-ir --version</code></pre>
             </div>
           </li>

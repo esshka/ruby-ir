@@ -4,7 +4,7 @@
 Find where a feature belongs, trace values through blocks and see which
 refactorings change behavior. Works with Claude Code, Codex and the CLI.
 
-[Interactive example](https://esshka.github.io/ruby-ir/#demo) · [Quick start](#quick-start) · [Agent setup](docs/agent-plugins.md) · [Guides](#guides)
+[crates.io](https://crates.io/crates/ruby-ir-cli) · [Interactive example](https://esshka.github.io/ruby-ir/#demo) · [Quick start](#quick-start) · [Agent setup](docs/agent-plugins.md) · [Guides](#guides)
 
 ## Why pair an AI agent with ruby-ir?
 
@@ -57,11 +57,22 @@ by the [modeled cases](docs/row-equivalence.md), so application tests still matt
 
 Run this from any directory with a current Rust toolchain, a C compiler, SQLite
 development files and Ruby with Prism. Only solver-backed checks require Z3.
+The [package](https://crates.io/crates/ruby-ir-cli) is `ruby-ir-cli`. The command is `ruby-ir`.
+
+```sh
+cargo install --locked ruby-ir-cli
+ruby-ir --version
+```
+
+<details>
+<summary>Install the latest GitHub revision instead</summary>
 
 ```sh
 cargo install --locked --git https://github.com/esshka/ruby-ir.git ruby-ir-cli
 ruby-ir --version
 ```
+
+</details>
 
 ### 2. Index your Ruby project
 
