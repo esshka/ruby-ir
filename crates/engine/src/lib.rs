@@ -8,7 +8,7 @@ pub use proposals::propose;
 mod z3;
 use anyhow::{Context, Result, ensure};
 use ir_analysis::design::{self, Pass};
-use ir_core::{Frontend, IR_VERSION, digest};
+use ir_core::{Frontend, IR_VERSION, Parsed, Rejected, digest};
 use ir_prism::Prism;
 use ir_store::{Database, Manifest};
 use serde_json::{Value, json};
@@ -73,11 +73,9 @@ fn index_with(root: &Path, db: &Path, worker: &mut dyn Frontend) -> Result<Value
         if old.get(path) == Some(sha) {
             continue;
         }
-        let text = fs::read_to_string(root.join(path)).with_context(|| path.clone())?;
-        ensure!(digest(&text) == *sha, "file changed while indexing {path}");
-        let output = worker
-            .parse(path, &text)
-            .with_context(|| format!("lower {path}"))?;
+        let bytes = fs::read(root.join(path)).with_context(|| path.clone())?;
+        ensure!(digest(&bytes) == *sha, "file changed while indexing {path}");
+        let output = lower(worker, path, bytes).with_context(|| format!("lower {path}"))?;
         update.replace(path, sha, &output)?;
         parsed += 1;
     }
@@ -85,11 +83,21 @@ fn index_with(root: &Path, db: &Path, worker: &mut dyn Frontend) -> Result<Value
         sources(root)? == current,
         "working tree changed during scan; transaction rolled back"
     );
+    let skipped = update.skipped()?;
     update.commit(&snapshot)?;
     Ok(envelope(
         &snapshot,
-        json!({"files":current.len(),"parsed":parsed,"reused":current.len()-parsed,"deleted":deleted}),
+        json!({"files":current.len(),"parsed":parsed,"reused":current.len()-parsed,"deleted":deleted,"skipped":skipped}),
     ))
+}
+// A template or a legacy encoding must not block the rest of the project. A
+// dead worker or an invalid arena still stops the run.
+fn lower(worker: &mut dyn Frontend, path: &str, bytes: Vec<u8>) -> Result<Parsed> {
+    let parsed = match String::from_utf8(bytes) {
+        Ok(text) => worker.parse(path, &text),
+        Err(_) => Err(Rejected("source is not valid UTF-8".into()).into()),
+    };
+    parsed.or_else(|e| Ok(Parsed::skipped(&e.downcast::<Rejected>()?)))
 }
 fn envelope(snapshot: &str, data: Value) -> Value {
     json!({"api":1,"ir_version":IR_VERSION,"snapshot":snapshot,"analysis_version":ir_analysis::ANALYSIS_VERSION,"data":data})
@@ -132,7 +140,7 @@ fn query_inner(db: &Path, root: Option<&Path>, q: Query<'_>) -> Result<Value> {
     let view = store.view()?;
     if let Some(root) = root {
         ensure!(
-            Path::new(&view.project_root()?) == root,
+            Path::new(&view.root) == root,
             "index belongs to another root"
         );
     }
@@ -179,7 +187,7 @@ fn query_inner(db: &Path, root: Option<&Path>, q: Query<'_>) -> Result<Value> {
             ) && !hits.is_empty()
             {
                 Some(design::responsibilities::assignment::Inventory::new(
-                    view.symbol_counts()?,
+                    view.names().symbol_counts()?,
                 ))
             } else {
                 None
@@ -214,7 +222,7 @@ fn query_inner(db: &Path, root: Option<&Path>, q: Query<'_>) -> Result<Value> {
                     let mut solver = z3::Z3::new(export);
                     result["verification"] =
                         design::verify::verify(m, &effect_catalog(&view, m)?, steps, &mut solver);
-                    if let Some(script) = solver.transcript.filter(|s| !s.is_empty()) {
+                    if let Some(script) = solver.into_transcript() {
                         result["verification"]["smt2"] = json!(script);
                     }
                 } else if matches!(
@@ -280,7 +288,7 @@ fn effect_catalog(view: &ir_store::View<'_>, m: &ir_core::Method) -> Result<desi
             catalog.truncated = true;
             break;
         }
-        let keys = view.instance_symbols(name, 9)?;
+        let keys = view.names().instance_symbols(name, 9)?;
         catalog.truncated |= keys.len() > 8;
         pending.extend(keys.into_iter().take(8));
     }
@@ -310,6 +318,19 @@ fn effect_catalog(view: &ir_store::View<'_>, m: &ir_core::Method) -> Result<desi
                 });
             }
             catalog.candidates.insert(symbol, candidates);
+        }
+    }
+    let deeper: BTreeSet<_> = catalog
+        .candidates
+        .values()
+        .flatten()
+        .flat_map(|c| &c.summary.lexical_dependencies)
+        .filter(|s| !catalog.candidates.contains_key(*s))
+        .cloned()
+        .collect();
+    for symbol in deeper {
+        if !view.find(&symbol)?.is_empty() {
+            catalog.unresolved.insert(symbol);
         }
     }
     Ok(catalog)
@@ -375,7 +396,7 @@ pub fn compare(
         None
     };
     data["safety"] = design::compare::assess(&data["comparison"], source_proof.as_ref());
-    if let Some(log) = solver.transcript.filter(|log| !log.is_empty()) {
+    if let Some(log) = solver.into_transcript() {
         data["comparison"]["smt2"] = json!(log);
     }
     Ok(envelope(&before.snapshot, data))

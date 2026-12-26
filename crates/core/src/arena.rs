@@ -123,6 +123,9 @@ pub enum Op {
     },
     Group {
         form: String,
+        /// Meaning outside the items: range operator, constant name, regex flags, heredoc tag.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        token: Option<String>,
         items: Vec<ExprId>,
     },
     Opaque {

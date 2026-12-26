@@ -195,7 +195,7 @@ impl<'a> Machine<'a> {
                 | "true_node" => Ok(Atom(text.clone())),
                 _ => Err(Unknown("unsupported_literal")),
             },
-            Op::Group { form, items } if form == "array_node" => {
+            Op::Group { form, items, .. } if form == "array_node" => {
                 let values = self.values(f, items)?;
                 self.heap.push(values);
                 Ok(Array(self.heap.len() - 1))

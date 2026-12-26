@@ -1,4 +1,6 @@
-# Expression IR v2
+# Expression IR
+
+The current format is version 3. It adds the `token` of a group and the content of heredocs. An index with an older format is parsed again on the next `ruby-ir index`.
 
 A line number can identify a reference without explaining what it reads. In the [walkthrough](walkthrough.md), a reference to `stock` inside a block reads a method local, while `pump` is a new parameter on each invocation. The expression arena preserves this distinction so every analysis can use the same identities.
 
@@ -19,13 +21,13 @@ flowchart LR
 2. [The frontend](../crates/prism/src/lib.rs) starts a single worker for an indexing run. The initial handshake reports the protocol, Ruby and Prism versions. The frontend fingerprint also includes the embedded worker source. Requests and responses use newline-delimited JSON.
 3. [The store](../crates/store/src/lib.rs) begins an update. A database belongs to one root. Removed paths lose their old methods and calls. Unchanged files can be reused when the frontend and IR are compatible.
 4. Before parsing a changed file, the engine checks its bytes against the manifest. It lowers the file, validates the result and replaces that file's records inside the transaction.
-5. A second manifest must match the first before commit. A syntax error or a detected concurrent edit aborts the batch. Readers can still use the preceding committed snapshot.
+5. A second manifest must match the first before commit. A detected concurrent edit or a failed worker aborts the batch. A file with a syntax error or another encoding than UTF-8 stays in the snapshot without definitions. `index` counts it in `skipped`, and `diagnostics` gives the reason. Readers can still use the preceding committed snapshot.
 
 The snapshot digest covers the IR version, frontend fingerprint and ordered manifest. To compare two source revisions, keep separate databases. The [schema](../crates/store/src/schema.sql) separates store metadata, source file diagnostics, serialized methods and call-site rows. Query-time analyses can evolve independently of the stored arenas.
 
 ## Definitions and dispatch
 
-[The scanner](../crates/prism/src/worker.rb) visits static module and class bodies, method definitions, supported singleton scopes and inline visibility wrappers. Top-level definitions belong to `Object`. An explicit `self` receiver or supported singleton scope identifies a singleton method. Dynamic receivers and definitions nested in unsupported DSL or conditional contexts may produce file diagnostics. Check `diagnostics` before interpreting an absence.
+[The scanner](../crates/prism/src/worker.rb) visits static module and class bodies, method definitions, supported singleton scopes and inline visibility wrappers. Top-level definitions belong to `Object`. An explicit `self` receiver or supported singleton scope identifies a singleton method. A definition passed to a send, such as `memoize def total`, is indexed with a diagnostic, because the send can replace the method. Dynamic receivers and definitions nested in unsupported DSL or conditional contexts produce file diagnostics. Check `diagnostics` before interpreting an absence.
 
 `explain` returns available definitions and call syntax. A bare send has a different lookup context from a send to an arbitrary expression. Matching selectors alone cannot resolve inheritance, callbacks, runtime class reopening or dynamic dispatch. `sites` is a selector inventory. Keep every candidate if lookup is ambiguous.
 
@@ -51,7 +53,7 @@ Child expressions are lowered before the parent. Expression edges point backward
 | `call` | Site, optional receiver, ordered arguments, optional block and setter syntax |
 | `branch`, `and`, `or` | Predicate and alternatives or short-circuit operands |
 | `block`, `yield`, `jump` | Scope transition, actual arguments, or an exit such as `next` |
-| `group`, `literal` | Prism form and children or original token |
+| `group`, `literal` | Prism form and children or original token. A group `token` holds what the children omit: range operator and open ends, constant name, regex flags or heredoc tag |
 | `opaque` | Unsupported Prism form and any children the frontend could retain |
 
 ## Lexical resolution

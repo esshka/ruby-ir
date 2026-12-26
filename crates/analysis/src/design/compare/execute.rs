@@ -313,7 +313,7 @@ impl Exec<'_, '_> {
                 out.extend(self.sequence(no, b, d + 1)?);
                 return Ok(out);
             }
-            Op::Group { form, items }
+            Op::Group { form, items, .. }
                 if matches!(
                     form.as_str(),
                     "parentheses_node" | "statements_node" | "implicit_node"
@@ -321,7 +321,7 @@ impl Exec<'_, '_> {
             {
                 return self.sequence(items, s, d + 1);
             }
-            Op::Group { form, items }
+            Op::Group { form, items, .. }
                 if matches!(
                     form.as_str(),
                     "keyword_hash_node" | "hash_node" | "assoc_node"

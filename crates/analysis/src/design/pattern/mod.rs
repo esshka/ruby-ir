@@ -27,20 +27,20 @@ struct Builder<'a> {
 
 impl Builder<'_> {
     fn join(&mut self, l: &Tree, r: &Tree, path: &mut Vec<usize>, parent: &str) -> Id {
-        let left = &self.arena.terms[l.term];
-        let right = &self.arena.terms[r.term];
-        if left.head != right.head || l.children.len() != r.children.len() {
+        let left = self.arena.head(l.term);
+        let right = self.arena.head(r.term);
+        if left != right || l.children.len() != r.children.len() {
             // A mismatch in a block send abstracts the whole invocation.
             // In particular, its yield arity and its body cannot vary separately.
-            let kind = if left.head["block"] == true && right.head["block"] == true {
+            let kind = if left["block"] == true && right["block"] == true {
                 "block_call"
             } else if parent == "write" {
                 "assigned_value"
-            } else if left.head["kind"] == "scope" {
+            } else if left["kind"] == "scope" {
                 "scope"
-            } else if left.head["kind"] == "sequence" {
+            } else if left["kind"] == "sequence" {
                 "sequence"
-            } else if left.head["kind"] == "literal" && right.head["kind"] == "literal" {
+            } else if left["kind"] == "literal" && right["kind"] == "literal" {
                 "literal"
             } else {
                 "expression"
@@ -61,7 +61,7 @@ impl Builder<'_> {
             self.variables[id].occurrences.push(occurrence);
             return self.arena.intern(json!({"kind":"hole","id":id}), vec![]);
         }
-        let head = left.head.clone();
+        let head = left.clone();
         let kind = head["kind"].as_str().expect("term kind");
         let mut children = vec![];
         for (i, (a, b)) in l.children.iter().zip(&r.children).enumerate() {
@@ -80,18 +80,11 @@ impl Builder<'_> {
 
     // Replay substitutions against the public term table, preserving sharing.
     fn instantiate(&mut self, root: Id, left: bool) -> Id {
-        let mut terms = vec![];
-        for id in 0..=root {
-            let term = &self.arena.terms[id];
-            if term.head["kind"] == "hole" {
-                let v = &self.variables[term.head["id"].as_u64().expect("hole id") as usize];
-                terms.push(if left { v.left } else { v.right });
-            } else {
-                let children = term.children.iter().map(|&c| terms[c]).collect();
-                terms.push(self.arena.intern(term.head.clone(), children));
-            }
-        }
-        terms[root]
+        let variables = &self.variables;
+        self.arena.substitute(root, |hole| {
+            let v = &variables[hole];
+            if left { v.left } else { v.right }
+        })
     }
 
     fn result_flow(&self, side: &str, m: &Method) -> Option<Value> {
@@ -121,7 +114,7 @@ pub fn generalize(left: &Method, right: &Method) -> Result<Value> {
     let mut arena = Arena::default();
     let l = terms::lower(left, &mut arena)?;
     let r = terms::lower(right, &mut arena)?;
-    if arena.terms[l.term].head != arena.terms[r.term].head {
+    if arena.head(l.term) != arena.head(r.term) {
         return Err("incompatible_method_slots");
     }
     let mut b = Builder {
@@ -138,8 +131,7 @@ pub fn generalize(left: &Method, right: &Method) -> Result<Value> {
     if (left_replay, right_replay) != (l.term, r.term) {
         return Err("substitution_mismatch");
     }
-    let body = *b.arena.terms[root].children.last().expect("method body");
-    if b.arena.terms[body].head["kind"] == "hole" {
+    if b.arena.body(root)["kind"] == "hole" {
         return Err("incompatible_body_length");
     }
     let left_flow = b.result_flow("left", left);
@@ -181,7 +173,7 @@ pub fn generalize(left: &Method, right: &Method) -> Result<Value> {
     let outline = terms::outline(left, &b.arena, root, &l);
     let holes: usize = b.variables.iter().map(|v| v.occurrences.len()).sum();
     Ok(
-        json!({"version":1,"root":root,"outline":outline,"review":review,"terms":b.arena.terms,"variables":b.variables,
+        json!({"version":1,"root":root,"outline":outline,"review":review,"terms":b.arena.into_terms(),"variables":b.variables,
         "common":b.common,"left":evidence::source(left),"right":evidence::source(right),
         "result_flow":{"left":left_flow,"right":right_flow},"links":links,
         "metrics":{"common_expressions":common,"common_body_expressions":common_body,"left_expressions":left.arena.exprs.len(),"right_expressions":right.arena.exprs.len(),

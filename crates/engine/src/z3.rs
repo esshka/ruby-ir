@@ -7,7 +7,7 @@ use std::process::{Child, ChildStdout, Command, Stdio};
 #[derive(Default)]
 pub(super) struct Z3 {
     session: Option<Session>,
-    pub transcript: Option<String>,
+    transcript: Option<String>,
 }
 struct Session {
     child: Child,
@@ -49,6 +49,10 @@ impl Z3 {
             session: None,
             transcript: export.then(String::new),
         }
+    }
+    /// The replayable script, if export was requested and a query was sent.
+    pub fn into_transcript(self) -> Option<String> {
+        self.transcript.filter(|log| !log.is_empty())
     }
 }
 impl Solver for Z3 {

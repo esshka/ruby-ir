@@ -4,7 +4,7 @@ mod groups;
 pub mod similarity;
 
 use super::{Catalog, Discovery, Kind, analyze, assignment::Inventory, simulation};
-use groups::{Graph, Group, Ids};
+use groups::{Graph, Group, Ids, Link};
 use ir_core::{Method, Op};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -104,8 +104,7 @@ fn external_access(d: &Discovery, g: &Group, readers: &Ids) -> (Ids, Vec<Value>)
 
 // Summarize the unmodified graph. A simulation can later split a predicate
 // from a jump or the initial read from storage and thus change the cut.
-fn describe(m: &Method, graph: &Graph<'_>, g: &Group) -> Value {
-    let d = graph.d;
+fn describe(m: &Method, d: &Discovery, graph: &Graph<'_>, g: &Group) -> Value {
     let mut internal = vec![];
     let mut crossing = vec![];
     let mut types = BTreeMap::<_, usize>::new();
@@ -121,13 +120,12 @@ fn describe(m: &Method, graph: &Graph<'_>, g: &Group) -> Value {
     let mut operands = Ids::new();
     let mut other_body_units = Ids::new();
     let mut closed_repeats = 0;
-    for (i, e) in graph.edges.iter().enumerate() {
-        let inside = g.has(e.from);
-        let target = g.has(e.to);
-        if inside && target {
+    for (i, e, link) in graph.links(g) {
+        let inside = link == Link::Out;
+        if link == Link::Internal {
             internal.push(i);
             closed_repeats += usize::from(e.kind == "loop_carried");
-        } else if inside != target {
+        } else {
             crossing.push(i);
             *types.entry(e.kind).or_default() += 1;
             if let Some(b) = e.binding {
@@ -140,7 +138,7 @@ fn describe(m: &Method, graph: &Graph<'_>, g: &Group) -> Value {
             if inside && matches!(d.units[e.to].kind, Kind::Send | Kind::StateWrite) {
                 external_effects.insert(e.to);
             }
-            if e.kind == "operand" && target {
+            if e.kind == "operand" && !inside {
                 operands.insert(e.from);
             }
             if e.kind == "activation"
@@ -171,12 +169,12 @@ fn describe(m: &Method, graph: &Graph<'_>, g: &Group) -> Value {
             if !u.inputs.is_disjoint(&g.states) {
                 external_reads.insert(u.id);
             }
-            if !graph.writes[u.id].is_disjoint(&g.states) {
+            if graph.writes_state_of(u.id, g) {
                 external_writes.insert(u.id);
             }
             continue;
         }
-        if !graph.writes[u.id].is_subset(&g.states) {
+        if graph.writes_other_state(u.id, g) {
             foreign_writes.insert(u.id);
         }
         inputs.extend(u.entry_inputs.difference(&g.states).copied());
@@ -237,7 +235,7 @@ fn describe(m: &Method, graph: &Graph<'_>, g: &Group) -> Value {
             let c=&d.metadata["state_contracts"][id];
             (c["binding"]==b).then(||json!({"contract":id,"value":c["initial"],"loop_scope":c["scope"]}))
         }).collect();
-        let writers:Vec<_>=g.members.keys().filter(|&&u|graph.writes[u].contains(&b)).collect();
+        let writers:Vec<_>=g.members.keys().filter(|&&u|graph.writes(u,b)).collect();
         let readers:Vec<_>=g.members.keys().filter(|&&u|d.units[u].inputs.contains(&b)).collect();
         json!({"binding":b,"scope":scope,"initial":initial,"name":m.arena.bindings[b].name,"role":m.arena.bindings[b].role,"writers":writers,"readers":readers})
     }).collect();
@@ -265,7 +263,7 @@ pub fn discover(m: &Method, catalog: &Catalog, index: &Inventory) -> Value {
     let model = (!groups.is_empty()).then(|| simulation::Model::recognize(m, &d, index, None));
     let mut candidates = vec![];
     for (id, g) in groups.iter().enumerate() {
-        let mut entry = describe(m, &graph, g);
+        let mut entry = describe(m, &d, &graph, g);
         let contains: Vec<_> = groups
             .iter()
             .enumerate()

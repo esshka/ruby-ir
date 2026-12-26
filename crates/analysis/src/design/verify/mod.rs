@@ -61,6 +61,7 @@ struct Frame {
     paths: Vec<Path>,
 }
 struct Program<'a> {
+    report: &'a Report<'a>,
     encoder: Encoder<'a>,
     frames: Vec<Frame>,
     stable: Vec<String>,
@@ -87,17 +88,7 @@ fn frame(
         enc.int(out)?;
         let decrement = match t.transformation {
             "unchanged" => None,
-            "subtract" => {
-                let mut id = out;
-                while let Term::Assignment { input, .. } = enc.report.values[id.0].term {
-                    id = input;
-                }
-                let Some(("-", _, right)) = simplify::binary(enc.report, id) else {
-                    return Err(Error::at("preview_mismatch", id));
-                };
-                enc.int(right)?;
-                Some(right)
-            }
+            "subtract" => Some(enc.decrement(out)?),
             _ => return Err("unsupported_update".into()),
         };
         paths.push(Path {
@@ -177,18 +168,9 @@ fn compile<'a>(
         .filter(|e| e.kind == "call")
         .map(|e| (e.value.0, e.guard))
         .collect();
-    let mut inputs = vec![];
-    let mut index = 0;
-    while index < enc.inputs.len() {
-        let v = enc.inputs[index];
-        let guard = guards.get(&v.0).copied();
-        if let Some(g) = guard {
-            enc.boolean(g)?;
-        }
-        inputs.push((v, guard));
-        index += 1;
-    }
+    let inputs = enc.guarded_inputs(&guards)?;
     Ok(Program {
+        report: r,
         encoder: enc,
         frames,
         stable,

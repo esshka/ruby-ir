@@ -46,12 +46,20 @@ pub(super) struct Edge<'a> {
     pub to: usize,
     pub binding: Option<usize>,
     pub kind: &'a str,
+    pub condition: Option<&'a str>,
+}
+/// The position of an edge relative to one group.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Link {
+    Internal,
+    In,
+    Out,
 }
 pub(super) struct Graph<'a> {
-    pub d: &'a Discovery,
-    pub edges: Vec<Edge<'a>>,
-    pub writes: Vec<Ids>,
-    pub(super) slots: BTreeMap<usize, Ids>,
+    d: &'a Discovery,
+    edges: Vec<Edge<'a>>,
+    writes: Vec<Ids>,
+    slots: BTreeMap<usize, Ids>,
     users: Vec<Ids>,
     incoming: Vec<Vec<usize>>,
     local: Ids,
@@ -109,6 +117,7 @@ impl<'a> Graph<'a> {
                 to,
                 kind,
                 binding: raw["binding"].as_u64().map(|x| x as usize),
+                condition: raw["condition"].as_str(),
             });
         }
         Self {
@@ -120,6 +129,31 @@ impl<'a> Graph<'a> {
             incoming,
             local,
         }
+    }
+
+    /// Edges that touch the group, with their index in the discovery graph.
+    pub fn links(&self, g: &Group) -> impl Iterator<Item = (usize, &Edge<'a>, Link)> {
+        self.edges.iter().enumerate().filter_map(|(i, e)| {
+            let link = match (g.has(e.from), g.has(e.to)) {
+                (true, true) => Link::Internal,
+                (false, true) => Link::In,
+                (true, false) => Link::Out,
+                (false, false) => return None,
+            };
+            Some((i, e, link))
+        })
+    }
+    pub fn is_carried(&self, binding: usize) -> bool {
+        self.slots.contains_key(&binding)
+    }
+    pub fn writes(&self, unit: usize, binding: usize) -> bool {
+        self.writes[unit].contains(&binding)
+    }
+    pub fn writes_state_of(&self, unit: usize, g: &Group) -> bool {
+        !self.writes[unit].is_disjoint(&g.states)
+    }
+    pub fn writes_other_state(&self, unit: usize, g: &Group) -> bool {
+        !self.writes[unit].is_subset(&g.states)
     }
 
     // Keep individual hypotheses as well as connected components. Sharing

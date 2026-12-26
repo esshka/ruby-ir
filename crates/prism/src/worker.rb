@@ -2,12 +2,15 @@
 require 'json'
 require 'prism'
 STDOUT.sync = true
-puts JSON.generate(protocol: 2, ruby: RUBY_VERSION, prism: Prism::VERSION)
+puts JSON.generate(protocol: 3, ruby: RUBY_VERSION, prism: Prism::VERSION)
 
 
 class Lower
+  VISIBILITY = %i[private public protected module_function private_class_method public_class_method].freeze
+
   def initialize
     @methods = []
+    @constants = []
     @diagnostics = []
   end
 
@@ -25,6 +28,21 @@ class Lower
     @methods << { symbol: "#{owner}#{sep}#{m.name}", span: span(m), **ArenaBuilder.new.build(m) }
   end
 
+  def qualify(path,owner)
+    path.start_with?('::') || owner=='Object' ? path.delete_prefix('::') : "#{owner}::#{path}"
+  end
+
+  # `private memoize def x` passes the definition through both sends.
+  def wrapped(call,names=[])
+    (call.arguments&.arguments || []).flat_map do |arg|
+      case arg
+      when Prism::DefNode then [[arg,names+[call.name]]]
+      when Prism::CallNode then wrapped(arg,names+[call.name])
+      else []
+      end
+    end
+  end
+
   def scan(body,owner,singleton=false)
     return if body.nil?
     unless body.is_a?(Prism::StatementsNode)
@@ -39,8 +57,13 @@ class Lower
           @diagnostics << "unsupported constant L#{n.location.start_line}"
           next
         end
-        name=path.start_with?('::') || owner=='Object' ? path.delete_prefix('::') : "#{owner}::#{path}"
+        name=qualify(path,owner)
+        @constants << name
         scan(n.body,name)
+      when Prism::ConstantWriteNode,Prism::ConstantPathWriteNode
+        path=n.is_a?(Prism::ConstantWriteNode) ? n.name.to_s : n.target.slice
+        @constants << qualify(path,owner) unless singleton
+        @diagnostics << "conditional definition L#{n.location.start_line}" if n.slice.match?(/\bdef\s/)
       when Prism::SingletonClassNode
         if n.expression.is_a?(Prism::SelfNode) && !singleton
           scan(n.body,owner,true)
@@ -49,10 +72,16 @@ class Lower
         end
       when Prism::DefNode then method_record(n,owner,singleton)
       when Prism::CallNode
-        if %i[private public protected].include?(n.name) && n.arguments&.arguments&.first.is_a?(Prism::DefNode)
-          method_record(n.arguments.arguments.first,owner,singleton)
-        elsif n.block.is_a?(Prism::BlockNode) && n.block.slice.match?(/\bdef\s/)
+        definitions=wrapped(n)
+        definitions.each do |definition,names|
+          method_record(definition,owner,singleton)
+          other=names-VISIBILITY
+          @diagnostics << "definition wrapped by #{other.join(', ')} L#{definition.location.start_line}" if other.any?
+        end
+        if n.block.is_a?(Prism::BlockNode) && n.block.slice.match?(/\bdef\s/)
           @diagnostics << "definitions inside DSL block L#{n.location.start_line}"
+        elsif definitions.empty? && n.slice.match?(/\bdef\s/)
+          @diagnostics << "unsupported definition L#{n.location.start_line}"
         end
       else
         @diagnostics << "conditional definition L#{n.location.start_line}" if n.slice.match?(/\bdef\s/)
@@ -63,7 +92,7 @@ class Lower
     parsed=Prism.parse(text)
     raise parsed.errors.map { |e| "L#{e.location.start_line} #{e.message}" }.join(', ') unless parsed.success?
     scan(parsed.value.statements,'Object')
-    {methods:@methods,diagnostics:@diagnostics}
+    {methods:@methods,constants:@constants.uniq,diagnostics:@diagnostics}
   end
 end
 

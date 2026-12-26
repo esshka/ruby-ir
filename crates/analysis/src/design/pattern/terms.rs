@@ -15,7 +15,7 @@ pub(super) struct Term {
 
 #[derive(Default)]
 pub(super) struct Arena {
-    pub terms: Vec<Term>,
+    terms: Vec<Term>,
     ids: BTreeMap<(String, Vec<Id>), Id>,
 }
 
@@ -27,6 +27,34 @@ impl Arena {
             self.terms.push(Term { head, children });
             id
         })
+    }
+    pub fn head(&self, id: Id) -> &Value {
+        &self.terms[id].head
+    }
+    /// Replace the holes below `root` and share the terms that already exist.
+    pub fn substitute(&mut self, root: Id, fill: impl Fn(usize) -> Id) -> Id {
+        let mut mapped = vec![];
+        for id in 0..=root {
+            let Term { head, children } = &self.terms[id];
+            if head["kind"] == "hole" {
+                mapped.push(fill(head["id"].as_u64().expect("hole id") as usize));
+            } else {
+                let (head, children) =
+                    (head.clone(), children.iter().map(|&c| mapped[c]).collect());
+                mapped.push(self.intern(head, children));
+            }
+        }
+        mapped[root]
+    }
+    /// The term that holds the ordered body of a scope.
+    pub fn body(&self, scope: Id) -> &Value {
+        self.head(*self.terms[scope].children.last().expect("method body"))
+    }
+    pub fn children(&self, id: Id) -> impl DoubleEndedIterator<Item = Id> + ExactSizeIterator {
+        self.terms[id].children.iter().copied()
+    }
+    pub fn into_terms(self) -> Vec<Term> {
+        self.terms
     }
 }
 
@@ -187,7 +215,10 @@ impl Lower<'_> {
             Op::Jump { exit, .. } => json!({"kind":"jump","exit":exit}),
             Op::Yield { .. } => json!({"kind":"yield"}),
             Op::Literal { form, text } => json!({"kind":"literal","form":form,"text":text}),
-            Op::Group { form, .. } => json!({"kind":"group","form":form}),
+            Op::Group { form, token, .. } => match token {
+                Some(token) => json!({"kind":"group","form":form,"token":token}),
+                None => json!({"kind":"group","form":form}),
+            },
             Op::Opaque { .. } => return Err("opaque_expression"),
         };
         Ok(Tree::build(self.arena, head, Some(id), e.scope, children))
@@ -217,8 +248,7 @@ pub(super) fn outline(m: &Method, arena: &Arena, root: Id, source: &Tree) -> Vec
     let mut out = vec![];
     let mut work = vec![(root, source, 0usize)];
     while let Some((id, node, level)) = work.pop() {
-        let term = &arena.terms[id];
-        let head = &term.head;
+        let head = arena.head(id);
         let kind = head["kind"].as_str().expect("term kind");
         let text = |key: &str| head[key].as_str().unwrap_or("");
         let label = match kind {
@@ -249,7 +279,9 @@ pub(super) fn outline(m: &Method, arena: &Arena, root: Id, source: &Tree) -> Vec
             ),
             "jump" => text("exit").to_owned(),
             "branch" => format!("branch (then {}, else {})", head["yes"], head["no"]),
-            "group" => text("form").to_owned(),
+            "group" => format!("{} {}", text("form"), text("token"))
+                .trim_end()
+                .to_owned(),
             "ivar_read" | "ivar_write" => format!("{kind} {}", text("name")),
             _ => kind.to_owned(),
         };
@@ -258,7 +290,7 @@ pub(super) fn outline(m: &Method, arena: &Arena, root: Id, source: &Tree) -> Vec
             "  ".repeat(level),
             label.replace('\n', "\\n").replace('\r', "\\r")
         ));
-        for (&child, origin) in term.children.iter().zip(&node.children).rev() {
+        for (child, origin) in arena.children(id).zip(&node.children).rev() {
             work.push((child, origin, level + 1));
         }
     }

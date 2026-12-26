@@ -178,10 +178,14 @@ pub(super) fn from_view(
     let (class, method) = arch::helper_name(m, target, region).map_err(anyhow::Error::msg)?;
     let helper = format!("{class}.{method}");
     let helper_path = helper_file(&class);
-    let root = Path::new(&view.project_root()?).canonicalize()?;
+    let root = Path::new(&view.root).canonicalize()?;
     let text = source(&root, hit)?;
-    if view.has_owner(&class)? || root.join(&helper_path).try_exists()? {
+    if view.names().constant_in_use(&class)? || root.join(&helper_path).try_exists()? {
         return skip("helper_already_exists");
+    }
+    // The helper relies on autoloading below app/.
+    if !root.join("app").is_dir() {
+        return skip("expected_app_directory");
     }
     if stable_read.is_some_and(|s| s != region.selector) {
         return skip("stable_read_does_not_match_region");

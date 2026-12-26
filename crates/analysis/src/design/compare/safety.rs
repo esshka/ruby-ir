@@ -41,6 +41,6 @@ pub fn assess(comparison: &Value, baseline: Option<&Value>) -> Value {
         "original_stability_groups":baseline.and_then(|v|v.get("stability_groups")),
         "transfer_scope":"carried_value_and_effective_decrement",
         "transferred":transfer,
-        "review":["runtime_dispatch_and_visibility","unchanged_dependencies","monetary_types_and_rounding","exceptions_and_persistence"]
+        "review":["runtime_dispatch_and_visibility","constant_lookup_and_loading","unchanged_dependencies","monetary_types_and_rounding","exceptions_and_persistence"]
     })
 }

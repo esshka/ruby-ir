@@ -47,6 +47,8 @@ pub enum Term<'a> {
     },
     Group {
         form: &'a str,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        token: Option<&'a str>,
         items: Vec<ValueId>,
     },
     Call {

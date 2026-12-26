@@ -107,6 +107,23 @@ class ArenaBuilder
     @exprs.length - 1
   end
 
+  # The slice of a heredoc is only its opening tag.
+  def text(node)
+    return node.slice unless node.is_a?(Prism::StringNode) && node.opening&.start_with?('<<')
+    [node.opening, "\n", node.content_loc.slice, node.closing].join
+  end
+
+  # Meaning that the child nodes do not carry. Without it two different
+  # programs lower to the same arena and compare as equal.
+  def token(node)
+    case node.type
+    when :range_node then "#{'_' if node.left}#{node.operator}#{'_' if node.right}"
+    when :constant_path_node then "::#{node.name}"
+    when :interpolated_regular_expression_node then node.closing[1..]
+    when :interpolated_string_node then node.opening if node.opening&.start_with?('<<')
+    end
+  end
+
   def operation(n, id)
     case n.type
     when :local_variable_read_node, :it_local_variable_read_node
@@ -139,9 +156,9 @@ class ArenaBuilder
     when :yield_node
       { kind: :yield, args: arguments(n, id) }
     when *LEAVES
-      { kind: :literal, form: n.type, text: n.slice }
+      { kind: :literal, form: n.type, text: text(n) }
     when *GROUPS
-      { kind: :group, form: n.type, items: n.compact_child_nodes.map { |c| lower(c, id) } }
+      { kind: :group, form: n.type, token: token(n), items: n.compact_child_nodes.map { |c| lower(c, id) } }
     else
       @limitation ||= n.type
       children = BARRIERS.include?(n.type) ? [] : n.compact_child_nodes

@@ -13,6 +13,7 @@ fn one_view_never_mixes_commits_and_parser_changes_invalidate() {
         &digest("def f; end"),
         &Parsed {
             methods: vec![],
+            constants: vec![],
             diagnostics: vec![],
         },
     )
@@ -53,6 +54,26 @@ fn foreign_schema_and_newer_schema_are_refused() {
 }
 
 #[test]
+fn first_schema_is_upgraded_and_then_parsed_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("db");
+    drop(Database::open(&path, true).unwrap());
+    let db = Connection::open(&path).unwrap();
+    db.execute_batch(
+        "DROP TABLE constants; PRAGMA user_version = 1;
+        INSERT INTO files VALUES ('app/a.rb', hex(zeroblob(32)), '[]');
+        INSERT INTO meta VALUES (1, 'root', 'parser', 2, 'old');",
+    )
+    .unwrap();
+    assert!(Database::open(&path, false).is_err());
+    let mut writer = Database::open(&path, true).unwrap();
+    let (tx, reusable) = writer.begin("root", "parser").unwrap();
+    assert!(reusable.is_empty());
+    tx.commit("new").unwrap();
+    assert!(!writer.view().unwrap().names().constant_in_use("A").unwrap());
+}
+
+#[test]
 fn old_payload_is_never_read_and_rebuild_is_atomic() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("db");
@@ -63,6 +84,7 @@ fn old_payload_is_never_read_and_rebuild_is_atomic() {
         &digest("src"),
         &Parsed {
             methods: vec![],
+            constants: vec![],
             diagnostics: vec![],
         },
     )

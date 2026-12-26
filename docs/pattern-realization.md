@@ -71,4 +71,6 @@ jq -er '.data.variants[] | select(.strategy=="yield_row" and .status=="review") 
 git -C "$SRC" apply --check < "$LAB/visitor.patch"
 ```
 
+A variant is blocked if its helper or constant name already occurs in the file or in the index. Strategies with a private helper are also blocked if the file passes names to `module_function`. The index cannot see names that a macro creates in another file.
+
 Each diff assumes the same original file. Review one alternative at a time. Check constant visibility, method overrides, loading conventions, stack-sensitive behavior and application tests. If the caller needs a new capability, use the boundary as a design option and test the [new feature](feature-development.md) against its own requirements.
