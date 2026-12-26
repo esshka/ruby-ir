@@ -11,9 +11,9 @@
     "shortDescription": "Trace Ruby code and check changes with local evidence",
     "category": "Developer Tools",
     "defaultPrompt": [
-      "Trace a Ruby method and its possible callers.",
-      "Find where to add a feature in this Ruby project.",
-      "Compare refactorings and explain what could change."
+      "Use $ruby-ir:ruby-inspect to trace a Ruby method and its possible callers.",
+      "Use $ruby-ir:ruby-feature to find where this feature belongs and which existing behavior to preserve.",
+      "Use $ruby-ir:ruby-refactor to compare these extractions and identify a test that distinguishes them."
     ]
   }
 }
