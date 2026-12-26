@@ -1,0 +1,17 @@
+[package]
+name = "ir-engine"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ir-core.workspace = true
+ir-analysis.workspace = true
+ir-prism.workspace = true
+ir-store.workspace = true
+anyhow.workspace = true
+serde_json.workspace = true
+walkdir.workspace = true

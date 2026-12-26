@@ -1,0 +1,27 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+default-members = ["crates/cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+walkdir = "2"
+tempfile = "3"
+clap = { version = "4", features = ["derive"] }
+rusqlite = "0.37"
+ir-core = { path = "crates/core" }
+ir-prism = { path = "crates/prism" }
+ir-analysis = { path = "crates/analysis" }
+ir-store = { path = "crates/store" }
+ir-engine = { path = "crates/engine" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"

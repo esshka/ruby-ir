@@ -1,0 +1,238 @@
+//! One SQLite file per project. No persisted derived facts or reference to the application DB.
+use anyhow::{Context, Result, ensure};
+use ir_core::{IR_VERSION, Located, Parsed};
+use rusqlite::{
+    Connection, OpenFlags, OptionalExtension, Transaction, TransactionBehavior, params,
+};
+use serde_json::{Value, json};
+use std::{collections::BTreeMap, path::Path, time::Duration};
+
+pub const SCHEMA_VERSION: i32 = 1;
+const APP: i32 = 1380075858;
+pub struct Database(Connection);
+pub struct Update<'a> {
+    tx: Transaction<'a>,
+    root: String,
+    fp: String,
+}
+pub struct View<'a> {
+    tx: Transaction<'a>,
+    pub snapshot: String,
+}
+pub type Manifest = BTreeMap<String, String>;
+
+fn check(c: &Connection) -> Result<()> {
+    let app: i32 = c.query_row("PRAGMA application_id", [], |r| r.get(0))?;
+    let ver: i32 = c.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    ensure!(
+        app == APP && ver == SCHEMA_VERSION,
+        "not a compatible ruby-ir index; select a fresh --db"
+    );
+    Ok(())
+}
+impl Database {
+    pub fn open(path: &Path, write: bool) -> Result<Self> {
+        let mut db = if write {
+            Connection::open(path)?
+        } else {
+            Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?
+        };
+        db.busy_timeout(Duration::from_secs(10))?;
+        db.execute_batch("PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF;")?;
+        if write {
+            let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            let empty:bool=tx.query_row("SELECT NOT EXISTS (SELECT 1 FROM sqlite_schema) AND (SELECT user_version FROM pragma_user_version)=0 AND (SELECT application_id FROM pragma_application_id)=0",[],|r|r.get(0))?;
+            if empty {
+                tx.execute_batch(include_str!("schema.sql"))?
+            }
+            check(&tx)?;
+            tx.commit()?;
+            db.pragma_update(None, "journal_mode", "WAL")?;
+        } else {
+            // Some SQLite builds cannot recreate missing WAL sidecars on a
+            // read-only handle. Never create the database or run migrations here.
+            match check(&db) {
+                Err(err)
+                    if err
+                        .downcast_ref::<rusqlite::Error>()
+                        .and_then(|e| e.sqlite_error_code())
+                        == Some(rusqlite::ErrorCode::CannotOpen) =>
+                {
+                    db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+                    db.busy_timeout(Duration::from_secs(10))?;
+                    db.execute_batch("PRAGMA query_only=ON; PRAGMA trusted_schema=OFF;")?;
+                    check(&db)?;
+                }
+                other => other?,
+            }
+        }
+        Ok(Self(db))
+    }
+    pub fn begin(&mut self, root: &str, fp: &str) -> Result<(Update<'_>, Manifest)> {
+        let tx = self
+            .0
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let prior: Option<(String, String, u32)> = tx
+            .query_row("SELECT root,fingerprint,ir_version FROM meta", [], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            })
+            .optional()?;
+        if let Some((r, old, v)) = prior {
+            ensure!(root == r, "index belongs to another root");
+            if old != fp || v != IR_VERSION {
+                tx.execute("DELETE FROM files", [])?;
+            }
+        }
+        let manifest = tx
+            .prepare("SELECT path,sha256 FROM files")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok((
+            Update {
+                tx,
+                root: root.into(),
+                fp: fp.into(),
+            },
+            manifest,
+        ))
+    }
+    pub fn view(&mut self) -> Result<View<'_>> {
+        let tx = self.0.transaction()?;
+        let (snapshot, ver): (String, u32) = tx
+            .query_row("SELECT snapshot,ir_version FROM meta", [], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .context("no committed index")?;
+        ensure!(ver == IR_VERSION, "unsupported IR format; reindex first");
+        Ok(View { tx, snapshot })
+    }
+}
+impl Update<'_> {
+    pub fn delete(&self, path: &str) -> Result<()> {
+        self.tx.execute("DELETE FROM files WHERE path=?1", [path])?;
+        Ok(())
+    }
+    pub fn replace(&self, path: &str, hash: &str, parsed: &Parsed) -> Result<()> {
+        self.delete(path)?;
+        self.tx.execute(
+            "INSERT INTO files VALUES (?1,?2,?3)",
+            params![path, hash, serde_json::to_string(&parsed.diagnostics)?],
+        )?;
+        let mut method=self.tx.prepare_cached("INSERT INTO methods(path,symbol,start_byte,line,limitation,payload) VALUES (?,?,?,?,?,?)")?;
+        let mut site = self
+            .tx
+            .prepare_cached("INSERT INTO calls VALUES (?,?,?,?,?)")?;
+        for m in &parsed.methods {
+            method.execute(params![
+                path,
+                m.symbol.0,
+                m.span.start,
+                m.span.line,
+                m.limitation,
+                serde_json::to_string(m)?
+            ])?;
+            let id = self.tx.last_insert_rowid();
+            for (i, s) in m.sites.iter().enumerate() {
+                site.execute(params![id, i, s.name, s.span.line, s.receiver])?;
+            }
+        }
+        Ok(())
+    }
+    pub fn commit(self, snapshot: &str) -> Result<()> {
+        self.tx.execute(
+            "INSERT OR REPLACE INTO meta VALUES (1,?,?,?,?)",
+            params![self.root, self.fp, IR_VERSION, snapshot],
+        )?;
+        self.tx.commit()?;
+        Ok(())
+    }
+}
+impl View<'_> {
+    pub fn project_root(&self) -> Result<String> {
+        Ok(self
+            .tx
+            .query_row("SELECT root FROM meta", [], |r| r.get(0))?)
+    }
+    pub fn has_owner(&self, owner: &str) -> Result<bool> {
+        Ok(self.tx.query_row("SELECT EXISTS(SELECT 1 FROM methods WHERE substr(symbol,1,length(?1)+1) IN (?1 || '#',?1 || '.'))",[owner],|r|r.get(0))?)
+    }
+    pub fn stats(&self) -> Result<Value> {
+        Ok(self.tx.query_row("SELECT fingerprint,(SELECT count(*) FROM files),(SELECT count(*) FROM methods),(SELECT count(*) FROM calls),(SELECT count(*) FROM methods WHERE limitation IS NOT NULL),(SELECT count(*) FROM files WHERE diagnostics!='[]') FROM meta",[],|r|Ok(json!({
+    "frontend":r.get::<_,String>(0)?,"files":r.get::<_,usize>(1)?,"methods":r.get::<_,usize>(2)?,"call_sites":r.get::<_,usize>(3)?,"limited_bodies":r.get::<_,usize>(4)?,"files_with_notes":r.get::<_,usize>(5)?,"storage_schema":SCHEMA_VERSION,"ir_schema":IR_VERSION
+    })))?)
+    }
+    pub fn find(&self, symbol: &str) -> Result<Vec<Located>> {
+        let mut stmt=self.tx.prepare("SELECT path,sha256,payload FROM methods JOIN files USING(path) WHERE symbol=? ORDER BY path,start_byte")?;
+        let mut rows = stmt.query([symbol])?;
+        let mut result = vec![];
+        while let Some(r) = rows.next()? {
+            let m: ir_core::Method = serde_json::from_str(&r.get::<_, String>(2)?)?;
+            m.validate()?;
+            result.push(Located {
+                path: r.get(0)?,
+                sha256: r.get(1)?,
+                method: m,
+            })
+        }
+        Ok(result)
+    }
+    /// Stream validated definitions from this read transaction, in stable order.
+    /// Exclude the queried symbol, including reopened definitions of that symbol.
+    pub fn visit_others(
+        &self,
+        symbol: &str,
+        mut visit: impl FnMut(Located) -> Result<()>,
+    ) -> Result<()> {
+        let mut stmt = self.tx.prepare(
+            "SELECT path,sha256,payload FROM methods JOIN files USING(path)
+            WHERE symbol <> ?1 ORDER BY symbol,path,start_byte",
+        )?;
+        let mut rows = stmt.query([symbol])?;
+        while let Some(row) = rows.next()? {
+            let method: ir_core::Method = serde_json::from_str(&row.get::<_, String>(2)?)?;
+            method.validate()?;
+            visit(Located {
+                path: row.get(0)?,
+                sha256: row.get(1)?,
+                method,
+            })?;
+        }
+        Ok(())
+    }
+
+    /// A spelling inventory from the same snapshot as the method payloads.
+    pub fn symbol_counts(&self) -> Result<BTreeMap<String, usize>> {
+        let mut stmt = self
+            .tx
+            .prepare("SELECT symbol, count(*) FROM methods GROUP BY symbol ORDER BY symbol")?;
+        let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Selector matches are candidates only. The caller detects truncation.
+    pub fn instance_symbols(&self, selector: &str, limit: usize) -> Result<Vec<String>> {
+        let mut stmt = self.tx.prepare(
+            "SELECT DISTINCT symbol FROM methods
+            WHERE substr(symbol, -length(?1)-1) = '#' || ?1 ORDER BY symbol LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(params![selector, limit], |row| row.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+    pub fn sites(&self, name: &str) -> Result<Vec<Value>> {
+        let mut stmt=self.tx.prepare("SELECT m.symbol,m.path,c.line,c.receiver,c.ordinal,f.sha256 FROM calls c JOIN methods m ON c.method_id=m.id JOIN files f ON f.path=m.path WHERE c.name=? ORDER BY m.path,m.start_byte,c.ordinal")?;
+        let data=stmt.query_map([name],|r|Ok(json!({"in":r.get::<_,String>(0)?,"path":r.get::<_,String>(1)?,"line":r.get::<_,usize>(2)?,"receiver":r.get::<_,Option<String>>(3)?,"ordinal":r.get::<_,usize>(4)?,"sha256":r.get::<_,String>(5)?})))?.collect::<rusqlite::Result<_>>()?;
+        Ok(data)
+    }
+    pub fn diagnostics(&self) -> Result<Vec<Value>> {
+        let mut q = self
+            .tx
+            .prepare("SELECT path,diagnostics FROM files WHERE diagnostics!='[]' ORDER BY path")?;
+        let mut rows = q.query([])?;
+        let mut result = vec![];
+        while let Some(r) = rows.next()? {
+            let notes: Vec<String> = serde_json::from_str(&r.get::<_, String>(1)?)?;
+            result.push(json!({"path":r.get::<_,String>(0)?,"notes":notes}));
+        }
+        Ok(result)
+    }
+}
