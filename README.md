@@ -82,7 +82,7 @@ The structural passes cover a broader set of methods than the verification and g
 | [ir-store](crates/store/src/lib.rs) | SQLite schema, atomic updates and read snapshots |
 | [ir-analysis](crates/analysis/src/lib.rs) | Pure analyses, symbolic models, graph projections and rendering |
 | [ir-engine](crates/engine/src/lib.rs) | Source discovery, queries, solver integration and patch checks |
-| [ruby-ir](crates/cli/src/main.rs) | Command-line interface and JSON output |
+| [ruby-ir](crates/cli/src/main.rs) | Command-line interface, JSON output and stdio MCP server |
 
 ```sh
 cargo fmt --all --check

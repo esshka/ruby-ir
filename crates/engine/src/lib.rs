@@ -96,6 +96,7 @@ fn envelope(snapshot: &str, data: Value) -> Value {
 }
 pub enum Query<'a> {
     Stats,
+    Propose(&'a str, Option<&'a str>, Option<&'a str>),
     Diagnostics,
     Explain(&'a str),
     Architecture(&'a str),
@@ -118,9 +119,27 @@ pub enum Query<'a> {
     Sites(&'a str),
 }
 pub fn query(db: &Path, q: Query<'_>) -> Result<Value> {
+    query_inner(db, None, q)
+}
+
+/// Check the root inside the very transaction used to serve the query.
+pub fn query_project(db: &Path, root: &Path, q: Query<'_>) -> Result<Value> {
+    query_inner(db, Some(root), q)
+}
+
+fn query_inner(db: &Path, root: Option<&Path>, q: Query<'_>) -> Result<Value> {
     let mut store = Database::open(db, false)?;
     let view = store.view()?;
+    if let Some(root) = root {
+        ensure!(
+            Path::new(&view.project_root()?) == root,
+            "index belongs to another root"
+        );
+    }
     let data = match q {
+        Query::Propose(symbol, target, stable) => {
+            return proposals::from_view(&view, symbol, target, stable);
+        }
         Query::Stats => view.stats()?,
         Query::Realize(left, right, candidate) => {
             realization::query(&view, left, right, candidate)?

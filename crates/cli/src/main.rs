@@ -1,3 +1,4 @@
+mod mcp;
 use clap::{Parser, Subcommand};
 use ir_engine::{Query, index, query};
 use std::path::PathBuf;
@@ -16,6 +17,12 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Action {
+    /// Serve project-scoped Model Context Protocol tools on stdin/stdout.
+    Mcp {
+        /// Resolve the index relative to this Ruby project.
+        #[arg(long, default_value = ".")]
+        root: PathBuf,
+    },
     /// Scan app/ and lib/ under ROOT. Reuse unchanged files.
     Index {
         #[arg(default_value = ".")]
@@ -134,10 +141,9 @@ enum Action {
     /// Occurrences of this message name, without guessing runtime dispatch.
     Sites { name: String },
 }
-fn run() -> anyhow::Result<serde_json::Value> {
-    let cli = Cli::parse();
-    let db = &cli.db;
-    match cli.command {
+fn run(db: &std::path::Path, command: Action) -> anyhow::Result<serde_json::Value> {
+    match command {
+        Action::Mcp { .. } => unreachable!("handled before JSON output"),
         Action::Index { root } => index(&root, db),
         Action::Stats => query(db, Query::Stats),
         Action::Diagnostics => query(db, Query::Diagnostics),
@@ -211,8 +217,12 @@ fn run() -> anyhow::Result<serde_json::Value> {
     }
 }
 fn main() -> anyhow::Result<()> {
+    let cli = Cli::parse();
+    if let Action::Mcp { root } = cli.command {
+        return mcp::serve(root, cli.db);
+    }
     let out = std::io::stdout().lock();
-    match run() {
+    match run(&cli.db, cli.command) {
         Ok(value) => serde_json::to_writer_pretty(out, &value)?,
         Err(e) => {
             eprintln!("{}", serde_json::json!({"api":1,"error":format!("{e:#}")}));

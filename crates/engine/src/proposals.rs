@@ -4,7 +4,7 @@ use anyhow::{Context, Result, ensure};
 use ir_analysis::design::{self, architecture as arch};
 use ir_core::{Frontend, Located, Method, digest};
 use ir_prism::Prism;
-use ir_store::Database;
+use ir_store::View;
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -148,8 +148,15 @@ pub fn propose(
     target: Option<&str>,
     stable_read: Option<&str>,
 ) -> Result<Value> {
-    let mut db = Database::open(db, false)?;
-    let view = db.view()?;
+    super::query(db, super::Query::Propose(symbol, target, stable_read))
+}
+
+pub(super) fn from_view(
+    view: &View<'_>,
+    symbol: &str,
+    target: Option<&str>,
+    stable_read: Option<&str>,
+) -> Result<Value> {
     let hits = view.find(symbol)?;
     let skip = |reason: &str| {
         Ok(envelope(
@@ -189,7 +196,7 @@ pub fn propose(
         view.stats()?["frontend"] == worker.fingerprint(),
         "frontend_changed: reindex with the current Prism worker"
     );
-    let catalog = effect_catalog(&view, m)?;
+    let catalog = effect_catalog(view, m)?;
     let discovery = design::responsibilities::discover(m, &catalog);
     let boundary = discovery["boundaries"].as_array().and_then(|items| {
         items.iter().find(|b| {
