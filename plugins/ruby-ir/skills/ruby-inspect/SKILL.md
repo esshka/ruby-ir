@@ -10,7 +10,7 @@ Use MCP or the CLI at the Ruby root. Reuse a current snapshot. If unsure, refres
 ## Choose the shortest trace
 
 - **Who might call it?** Use `ruby_ir_sites {"name":"demand"}` or `ruby-ir sites demand`. Check receiver and source location before inferring dispatch.
-- **What does a branch or PR touch?** Run `ruby-ir review main`, or add `--head REV` for code that is not checked out. Read callers without `in_diff` first, then `callback_skips.elsewhere`. Templates and specs are not included.
+- **What does a branch or PR touch?** Run `ruby-ir review main`, or add `--head REV` for code that is not checked out. Read callers without `in_diff` first. For a full review use the `ruby-review` skill.
 - **Where is it defined?** Use `explain` for definitions and outgoing calls. Write `Owner#method` for instance methods and `Owner.method` for singleton methods.
 - **Which value reaches a read?** Choose `bindings` for shadowing and captures, `flow` for local guards, `block-flow` across iterations or `provenance` for transformations.
 - **Can repeated reads differ?** Use `effects`. Check stability assumptions before suggesting a cached value.

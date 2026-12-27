@@ -1,0 +1,4 @@
+interface:
+  display_name: "Review Ruby"
+  short_description: "Find outdated callers and skipped callbacks in a change"
+  default_prompt: "Use $ruby-ir:ruby-review to review this branch and find what it can break."

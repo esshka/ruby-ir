@@ -108,7 +108,7 @@ const plugin = "ruby-ir@ruby-ir-tools";
 const quickstart = {
   claude: {
     commands: [`claude plugin marketplace add ${repository}`, `claude plugin install ${plugin}`, `claude plugin details ${plugin}`],
-    instructions: "Look for three skills and one MCP server. The plugin starts the server for you.",
+    instructions: "Look for four skills and one MCP server. The plugin starts the server for you.",
     label: "Claude Code",
     prompt: "/ruby-ir:ruby-feature Where can I add peak detection to Spectrometer without reading the stream twice?"
   },
