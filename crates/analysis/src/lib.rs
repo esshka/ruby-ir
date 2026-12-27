@@ -2,6 +2,7 @@
 use ir_core::{Arena, Binding, BindingId, ExprId, Method, Op, ScopeId, Span};
 use serde::Serialize;
 mod block_flow;
+pub mod bulk_write;
 pub mod design;
 pub use block_flow::{BlockFlow, Provenance, block_flow, provenance};
 mod flow;

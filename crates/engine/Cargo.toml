@@ -25,4 +25,5 @@ ir-prism.workspace = true
 ir-store.workspace = true
 anyhow.workspace = true
 serde_json.workspace = true
+tempfile.workspace = true
 walkdir.workspace = true

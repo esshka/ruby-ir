@@ -90,7 +90,7 @@ fn worker_that_dies_after_handshake(p: &Project) -> std::path::PathBuf {
     let path = p.0.path().join("ruby");
     fs::write(
         &path,
-        "#!/bin/sh\necho '{\"protocol\":3,\"ruby\":\"0\",\"prism\":\"0\"}'\nread -r line\n",
+        "#!/bin/sh\necho '{\"protocol\":4,\"ruby\":\"0\",\"prism\":\"0\"}'\nread -r line\n",
     )
     .unwrap();
     fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
@@ -216,7 +216,7 @@ fn opaque_database_is_never_reinitialized() {
 
 fn definition(p: &Project, query: &str, symbol: &str) -> Value {
     let v = p.ok(&[query, symbol]);
-    assert_eq!(v["ir_version"], 3);
+    assert_eq!(v["ir_version"], 4);
     assert_eq!(v["data"]["status"], "unique");
     v["data"]["definitions"][0].clone()
 }

@@ -125,7 +125,7 @@ add that exact regression test. [See the implementation and tests →](docs/feat
 
 ## Guides
 
-[Inspect a method](docs/walkthrough.md) · [Add a feature](docs/feature-development.md) · [Check a refactoring](docs/behavioral-equivalence.md) · [Troubleshoot plugins](docs/agent-plugins.md)
+[Inspect a method](docs/walkthrough.md) · [Add a feature](docs/feature-development.md) · [Check a refactoring](docs/behavioral-equivalence.md) · [Review a branch](docs/review.md) · [Troubleshoot plugins](docs/agent-plugins.md)
 
 <details>
 <summary>All analysis commands</summary>
@@ -137,6 +137,7 @@ add that exact regression test. [See the implementation and tests →](docs/feat
 | How did a value change? | [`provenance`](docs/provenance.md) |
 | Which reads, effects and laws need assumptions? | [`effects`, `simplify` and `invariants`](docs/invariants.md) |
 | Is there an inductive proof or a reachable counterexample? | [`verify`](docs/invariant-verification.md) |
+| What does this branch touch, and who calls it? | [`review`](docs/review.md) |
 | Did extracting a helper change observable behavior? | [`compare`](docs/behavioral-equivalence.md) |
 | Which extractions merit review? | [`architecture` and `propose`](docs/architecture-quality.md) |
 | Which operations belong together? | [`responsibilities`](docs/responsibility-discovery.md) |

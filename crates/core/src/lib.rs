@@ -3,8 +3,8 @@ use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-pub const IR_VERSION: u32 = 3;
-pub const WIRE_VERSION: u32 = 3;
+pub const IR_VERSION: u32 = 4;
+pub const WIRE_VERSION: u32 = 4;
 
 pub fn digest(bytes: impl AsRef<[u8]>) -> String {
     format!("{:x}", Sha256::digest(bytes.as_ref()))
@@ -41,15 +41,39 @@ pub use arena::*;
 pub struct Method {
     pub symbol: Symbol,
     pub span: Span,
+    /// Changes with the text of the definition, not with its position.
+    pub digest: String,
     pub sites: Vec<Site>,
     pub arena: Arena,
     pub limitation: Option<String>,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MentionKind {
+    Send,
+    Symbol,
+    String,
+}
+/// A name that no call site of a method holds, such as `after_commit :sync` in a class body.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct Mention {
+    pub kind: MentionKind,
+    /// The enclosing method, class or module. `Object` at the top level.
+    #[serde(rename = "in")]
+    pub within: String,
+    pub name: String,
+    /// Receiver of the send, or of the call that takes the literal.
+    pub receiver: Option<String>,
+    /// The call that takes the literal as an argument.
+    pub via: Option<String>,
+    pub line: usize,
 }
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Parsed {
     pub methods: Vec<Method>,
     /// Qualified names of classes, modules and assigned constants.
     pub constants: Vec<String>,
+    pub mentions: Vec<Mention>,
     pub diagnostics: Vec<String>,
 }
 impl Parsed {
@@ -58,6 +82,7 @@ impl Parsed {
         Self {
             methods: vec![],
             constants: vec![],
+            mentions: vec![],
             diagnostics: vec![format!("{SKIPPED}{reason}")],
         }
     }

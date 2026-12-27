@@ -683,6 +683,7 @@ dependencies = [
  "ruby-ir-prism",
  "ruby-ir-store",
  "serde_json",
+ "tempfile",
  "walkdir",
 ]
 
@@ -702,6 +703,7 @@ dependencies = [
  "anyhow",
  "ruby-ir-core",
  "rusqlite",
+ "serde",
  "serde_json",
  "tempfile",
 ]

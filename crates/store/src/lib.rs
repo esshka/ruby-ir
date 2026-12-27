@@ -1,13 +1,18 @@
 //! One SQLite file per project. No persisted derived facts or reference to the application DB.
 use anyhow::{Context, Result, ensure};
-use ir_core::{IR_VERSION, Located, Parsed, SKIPPED};
+use ir_core::{IR_VERSION, Located, Mention, MentionKind, Parsed, SKIPPED};
 use rusqlite::{
-    Connection, OpenFlags, OptionalExtension, Transaction, TransactionBehavior, params,
+    Connection, OpenFlags, OptionalExtension, Row, Transaction, TransactionBehavior, params,
 };
+use serde::Serialize;
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, path::Path, time::Duration};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+    time::Duration,
+};
 
-pub const SCHEMA_VERSION: i32 = 2;
+pub const SCHEMA_VERSION: i32 = 3;
 const APP: i32 = 1380075858;
 pub struct Database(Connection);
 pub struct Update<'a> {
@@ -23,6 +28,45 @@ pub struct View<'a> {
 /// Spelling lookups that do not load method payloads.
 pub struct Names<'a>(&'a Connection);
 pub type Manifest = BTreeMap<String, String>;
+/// One place that uses a name. A spelling match does not prove dispatch.
+#[derive(Debug, Serialize)]
+pub struct Usage {
+    #[serde(rename = "in")]
+    pub within: String,
+    pub path: String,
+    pub line: usize,
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub receiver: Option<String>,
+    /// Set for a symbol: the call that takes it, for example `after_commit`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub via: Option<String>,
+}
+pub struct File {
+    pub methods: Vec<Located>,
+    pub mentions: Vec<Mention>,
+    pub notes: Vec<String>,
+}
+const USAGES: &str = "SELECT within,path,line,name,receiver,via FROM (
+    SELECT m.symbol within,m.path path,c.line line,c.name name,c.receiver receiver,NULL via
+    FROM calls c JOIN methods m ON c.method_id=m.id
+    UNION ALL SELECT within,path,line,name,receiver,via FROM mentions WHERE kind<>'string')";
+const KINDS: [(MentionKind, &str); 3] = [
+    (MentionKind::Send, "send"),
+    (MentionKind::Symbol, "symbol"),
+    (MentionKind::String, "string"),
+];
+
+/// Expects the columns path, sha256 and payload.
+fn located(row: &Row<'_>) -> Result<Located> {
+    let method: ir_core::Method = serde_json::from_str(&row.get::<_, String>(2)?)?;
+    method.validate()?;
+    Ok(Located {
+        path: row.get(0)?,
+        sha256: row.get(1)?,
+        method,
+    })
+}
 
 fn version(c: &Connection) -> Result<(i32, i32)> {
     let app = c.query_row("PRAGMA application_id", [], |r| r.get(0))?;
@@ -54,6 +98,9 @@ impl Database {
             if version(&tx)? == (APP, 1) {
                 // The new IR version makes `begin` parse every file again, which fills the table.
                 tx.execute_batch(include_str!("constants.sql"))?
+            }
+            if version(&tx)? == (APP, 2) {
+                tx.execute_batch(include_str!("mentions.sql"))?
             }
             check(&tx)?;
             tx.commit()?;
@@ -134,6 +181,15 @@ impl Update<'_> {
         for name in &parsed.constants {
             constant.execute(params![path, name])?;
         }
+        let mut mention = self
+            .tx
+            .prepare_cached("INSERT INTO mentions VALUES (?,?,?,?,?,?,?,?)")?;
+        for (i, m) in parsed.mentions.iter().enumerate() {
+            let kind = KINDS.iter().find(|k| k.0 == m.kind).map(|k| k.1);
+            mention.execute(params![
+                path, i, kind, m.within, m.name, m.receiver, m.via, m.line
+            ])?;
+        }
         let mut method=self.tx.prepare_cached("INSERT INTO methods(path,symbol,start_byte,line,limitation,payload) VALUES (?,?,?,?,?,?)")?;
         let mut site = self
             .tx
@@ -185,13 +241,7 @@ impl View<'_> {
         let mut rows = stmt.query([symbol])?;
         let mut result = vec![];
         while let Some(r) = rows.next()? {
-            let m: ir_core::Method = serde_json::from_str(&r.get::<_, String>(2)?)?;
-            m.validate()?;
-            result.push(Located {
-                path: r.get(0)?,
-                sha256: r.get(1)?,
-                method: m,
-            })
+            result.push(located(r)?)
         }
         Ok(result)
     }
@@ -208,21 +258,111 @@ impl View<'_> {
         )?;
         let mut rows = stmt.query([symbol])?;
         while let Some(row) = rows.next()? {
-            let method: ir_core::Method = serde_json::from_str(&row.get::<_, String>(2)?)?;
-            method.validate()?;
-            visit(Located {
-                path: row.get(0)?,
-                sha256: row.get(1)?,
-                method,
-            })?;
+            visit(located(row)?)?;
         }
         Ok(())
     }
 
     pub fn sites(&self, name: &str) -> Result<Vec<Value>> {
-        let mut stmt=self.tx.prepare("SELECT m.symbol,m.path,c.line,c.receiver,c.ordinal,f.sha256 FROM calls c JOIN methods m ON c.method_id=m.id JOIN files f ON f.path=m.path WHERE c.name=? ORDER BY m.path,m.start_byte,c.ordinal")?;
+        let mut stmt=self.tx.prepare("SELECT within,path,line,receiver,ordinal,sha256 FROM (
+            SELECT m.symbol within,m.path path,c.line line,c.receiver receiver,c.ordinal ordinal,m.start_byte start
+            FROM calls c JOIN methods m ON c.method_id=m.id WHERE c.name=?1
+            UNION ALL SELECT within,path,line,receiver,ordinal,-1 FROM mentions WHERE name=?1 AND kind='send'
+            ) JOIN files USING(path) ORDER BY path,start,ordinal")?;
         let data=stmt.query_map([name],|r|Ok(json!({"in":r.get::<_,String>(0)?,"path":r.get::<_,String>(1)?,"line":r.get::<_,usize>(2)?,"receiver":r.get::<_,Option<String>>(3)?,"ordinal":r.get::<_,usize>(4)?,"sha256":r.get::<_,String>(5)?})))?.collect::<rusqlite::Result<_>>()?;
         Ok(data)
+    }
+    pub fn manifest(&self) -> Result<Manifest> {
+        let mut stmt = self.tx.prepare("SELECT path,sha256 FROM files")?;
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+    /// Everything recorded for one path. An unknown path has no records.
+    pub fn file(&self, path: &str) -> Result<File> {
+        let mut stmt = self.tx.prepare_cached(
+            "SELECT path,sha256,payload FROM methods JOIN files USING(path) WHERE path=? ORDER BY start_byte",
+        )?;
+        let mut rows = stmt.query([path])?;
+        let mut methods = vec![];
+        while let Some(r) = rows.next()? {
+            methods.push(located(r)?)
+        }
+        let mut stmt = self.tx.prepare_cached(
+            "SELECT kind,within,name,receiver,via,line FROM mentions WHERE path=? ORDER BY ordinal",
+        )?;
+        let mut rows = stmt.query([path])?;
+        let mut mentions = vec![];
+        while let Some(r) = rows.next()? {
+            let kind: String = r.get(0)?;
+            mentions.push(Mention {
+                kind: KINDS
+                    .iter()
+                    .find(|k| k.1 == kind)
+                    .context("unknown mention kind")?
+                    .0,
+                within: r.get(1)?,
+                name: r.get(2)?,
+                receiver: r.get(3)?,
+                via: r.get(4)?,
+                line: r.get(5)?,
+            })
+        }
+        let notes: Option<String> = self
+            .tx
+            .query_row("SELECT diagnostics FROM files WHERE path=?", [path], |r| {
+                r.get(0)
+            })
+            .optional()?;
+        Ok(File {
+            methods,
+            mentions,
+            notes: notes.map_or(Ok(vec![]), |n| serde_json::from_str(&n))?,
+        })
+    }
+    fn usages_where(&self, condition: &str, value: &str) -> Result<Vec<Usage>> {
+        let sql = format!("{USAGES} WHERE {condition} ORDER BY path,line,name");
+        let mut stmt = self.tx.prepare_cached(&sql)?;
+        let rows = stmt.query_map([value], |r| {
+            Ok(Usage {
+                within: r.get(0)?,
+                path: r.get(1)?,
+                line: r.get(2)?,
+                name: r.get(3)?,
+                receiver: r.get(4)?,
+                via: r.get(5)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+    /// Sends of this name, and symbols that spell it.
+    pub fn usages(&self, name: &str) -> Result<Vec<Usage>> {
+        self.usages_where("name=?1", name)
+    }
+    /// Sends to a constant with this last segment.
+    pub fn constant_usages(&self, segment: &str) -> Result<Vec<Usage>> {
+        self.usages_where(
+            "receiver=?1 OR substr(receiver,-length(?1)-2)='::'||?1",
+            segment,
+        )
+    }
+    pub fn constants(&self) -> Result<BTreeSet<String>> {
+        let mut stmt = self.tx.prepare("SELECT name FROM constants")?;
+        let rows = stmt.query_map([], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+    /// Definitions with at least one send of these names.
+    pub fn sending(&self, names: &[&str]) -> Result<Vec<Located>> {
+        let mut stmt = self.tx.prepare(
+            "SELECT path,sha256,payload FROM methods JOIN files USING(path) WHERE id IN (
+                SELECT method_id FROM calls WHERE name IN (SELECT value FROM json_each(?)))
+            ORDER BY path,start_byte",
+        )?;
+        let mut rows = stmt.query([json!(names).to_string()])?;
+        let mut result = vec![];
+        while let Some(r) = rows.next()? {
+            result.push(located(r)?)
+        }
+        Ok(result)
     }
     pub fn diagnostics(&self) -> Result<Vec<Value>> {
         let mut q = self

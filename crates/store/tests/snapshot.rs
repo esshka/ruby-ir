@@ -14,6 +14,7 @@ fn one_view_never_mixes_commits_and_parser_changes_invalidate() {
         &Parsed {
             methods: vec![],
             constants: vec![],
+            mentions: vec![],
             diagnostics: vec![],
         },
     )
@@ -60,7 +61,7 @@ fn first_schema_is_upgraded_and_then_parsed_again() {
     drop(Database::open(&path, true).unwrap());
     let db = Connection::open(&path).unwrap();
     db.execute_batch(
-        "DROP TABLE constants; PRAGMA user_version = 1;
+        "DROP TABLE constants; DROP TABLE mentions; PRAGMA user_version = 1;
         INSERT INTO files VALUES ('app/a.rb', hex(zeroblob(32)), '[]');
         INSERT INTO meta VALUES (1, 'root', 'parser', 2, 'old');",
     )
@@ -85,6 +86,7 @@ fn old_payload_is_never_read_and_rebuild_is_atomic() {
         &Parsed {
             methods: vec![],
             constants: vec![],
+            mentions: vec![],
             diagnostics: vec![],
         },
     )

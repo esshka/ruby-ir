@@ -88,7 +88,7 @@ The server uses the Rust MCP SDK over stdin and stdout. The host negotiates the 
 | `ruby_ir_analyze` | `symbol`, `analysis` and relevant options | `explain 'Mixer#dispense'` and other single-method analyses |
 | `ruby_ir_pattern` | `left`, exactly one of `right` or `candidate`, optional `realize` | `pattern` or `realize` |
 
-For single-method queries use the CLI command name as the analysis. Available values are `explain`, `ir`, `bindings`, `flow`, `block-flow`, `provenance`, `effects`, `simplify`, `invariants`, `verify`, `responsibilities`, `assignments`, `abstractions`, `similar-abstractions`, `simulate`, `architecture` and `propose`. Use `iterations` for provenance, `steps` for verification, `candidate` and `limit` for similarity or `stable_read` for proposals. Use the CLI for two-database comparisons, custom simulations, full SMT transcripts and complete large reports.
+For single-method queries use the CLI command name as the analysis. Available values are `explain`, `ir`, `bindings`, `flow`, `block-flow`, `provenance`, `effects`, `simplify`, `invariants`, `verify`, `responsibilities`, `assignments`, `abstractions`, `similar-abstractions`, `simulate`, `architecture` and `propose`. Use `iterations` for provenance, `steps` for verification, `candidate` and `limit` for similarity or `stable_read` for proposals. Use the CLI for [branch reviews](review.md), two-database comparisons, custom simulations, full SMT transcripts and complete large reports.
 
 ## Ask the question that affects the edit
 
