@@ -642,7 +642,7 @@ dependencies = [
 
 [[package]]
 name = "ruby-ir-analysis"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ruby-ir-core",
  "serde",
@@ -651,7 +651,7 @@ dependencies = [
 
 [[package]]
 name = "ruby-ir-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -666,7 +666,7 @@ dependencies = [
 
 [[package]]
 name = "ruby-ir-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "serde",
@@ -675,7 +675,7 @@ dependencies = [
 
 [[package]]
 name = "ruby-ir-engine"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "ruby-ir-analysis",
@@ -689,7 +689,7 @@ dependencies = [
 
 [[package]]
 name = "ruby-ir-prism"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "ruby-ir-core",
@@ -698,7 +698,7 @@ dependencies = [
 
 [[package]]
 name = "ruby-ir-store"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "ruby-ir-core",

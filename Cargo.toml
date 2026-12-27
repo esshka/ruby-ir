@@ -4,7 +4,7 @@ members = ["crates/*"]
 default-members = ["crates/cli"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 publish = ["crates-io"]
@@ -24,11 +24,11 @@ walkdir = "2"
 tempfile = "3"
 clap = { version = "4", features = ["derive"] }
 rusqlite = "0.37"
-ir-core = { package = "ruby-ir-core", version = "=0.1.0", path = "crates/core" }
-ir-prism = { package = "ruby-ir-prism", version = "=0.1.0", path = "crates/prism" }
-ir-analysis = { package = "ruby-ir-analysis", version = "=0.1.0", path = "crates/analysis" }
-ir-store = { package = "ruby-ir-store", version = "=0.1.0", path = "crates/store" }
-ir-engine = { package = "ruby-ir-engine", version = "=0.1.0", path = "crates/engine" }
+ir-core = { package = "ruby-ir-core", version = "=0.2.0", path = "crates/core" }
+ir-prism = { package = "ruby-ir-prism", version = "=0.2.0", path = "crates/prism" }
+ir-analysis = { package = "ruby-ir-analysis", version = "=0.2.0", path = "crates/analysis" }
+ir-store = { package = "ruby-ir-store", version = "=0.2.0", path = "crates/store" }
+ir-engine = { package = "ruby-ir-engine", version = "=0.2.0", path = "crates/engine" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
