@@ -79,6 +79,17 @@ enum Action {
         #[arg(long)]
         smt: bool,
     },
+    /// List the methods that a branch changes, their possible callers and writes that skip callbacks.
+    Review {
+        /// Git revision to start from, e.g. main. The common ancestor with the reviewed code is used.
+        base: String,
+        /// Review this Git revision. The default is the working tree, whose index is refreshed.
+        #[arg(long)]
+        head: Option<String>,
+        /// Ruby project inside the Git repository.
+        #[arg(long, default_value = ".")]
+        root: PathBuf,
+    },
     /// Discover responsibility boundaries, data dependencies and invariant evidence.
     Responsibilities { symbol: String },
     /// Evaluate possible owners of each responsibility using the current snapshot.
@@ -173,6 +184,7 @@ fn run(db: &std::path::Path, command: Action) -> anyhow::Result<serde_json::Valu
             stable_read.as_deref(),
             smt,
         ),
+        Action::Review { base, head, root } => ir_engine::review(&root, db, &base, head.as_deref()),
         Action::Simulate {
             symbol,
             target,

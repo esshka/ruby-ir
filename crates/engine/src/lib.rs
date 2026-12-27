@@ -2,9 +2,12 @@
 mod pattern;
 mod proposals;
 mod realization;
+mod review;
+mod revision;
 mod similarity;
 pub use ir_analysis::design::responsibilities::simulation::Request as SimulationRequest;
 pub use proposals::propose;
+pub use review::review;
 mod z3;
 use anyhow::{Context, Result, ensure};
 use ir_analysis::design::{self, Pass};
@@ -29,7 +32,11 @@ fn sources(root: &Path) -> Result<Manifest> {
         );
         for item in WalkDir::new(&base).follow_links(false) {
             let e = item?;
-            if !e.file_type().is_file() || e.path().extension().is_none_or(|v| v != "rb") {
+            if !e.file_type().is_file()
+                || e.path()
+                    .extension()
+                    .is_none_or(|v| v != "rb" && v != "rake")
+            {
                 continue;
             }
             let key = e

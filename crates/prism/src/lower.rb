@@ -91,11 +91,14 @@ class ArenaBuilder
     (node.arguments&.arguments || []).map { |arg| lower(arg, id) }
   end
 
+  def self.receiver(node)
+    text = node.receiver&.slice
+    text && text.bytesize > 100 ? '<expression>' : text
+  end
+
   def call(node, id)
     site = @sites.length
-    receiver = node.receiver&.slice
-    receiver = '<expression>' if receiver && receiver.bytesize > 100
-    @sites << { name: node.name, receiver: receiver, safe: node.safe_navigation?, span: span(node) }
+    @sites << { name: node.name, receiver: self.class.receiver(node), safe: node.safe_navigation?, span: span(node) }
     { kind: :call, site: site, setter: node.attribute_write?,
       receiver: lower(node.receiver, id), args: arguments(node, id), block: lower(node.block, id) }
   end

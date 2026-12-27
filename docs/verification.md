@@ -23,6 +23,7 @@ The Ruby check uses the release binary and the [walkthrough](walkthrough.md) sou
 | Soundness | [Mutation tests](../crates/cli/tests/soundness.rs) change one token and expect a visible difference. They also check name collisions, hidden writes, skipped files and encoding |
 | Data flow | Pipeline cases cover branch guards, repeated activations, exits, symbolic terms and unsupported shapes |
 | Arithmetic | Pipeline tests exercise conditional laws, inductive checks, witnesses, solver errors and bounded search |
+| Review | [Git repositories](../crates/cli/tests/review.rs) with a base commit check moved and changed definitions, callers, skipped callbacks and the choice of revisions |
 | Equivalence | [Two-index tests](../crates/cli/tests/equivalence.rs) compare traces, helper arguments and getter assumptions |
 | Architecture | [Proposals](../crates/cli/tests/architecture.rs) check eligibility, cost deltas and source safety |
 | Responsibilities | [Discovery](../crates/cli/tests/responsibilities.rs), [assignment](../crates/cli/tests/assignments.rs) and [simulation](../crates/cli/tests/simulation.rs) check memberships, placements and value routes |

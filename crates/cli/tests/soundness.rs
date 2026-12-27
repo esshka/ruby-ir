@@ -326,3 +326,52 @@ end",
         ])
     );
 }
+
+#[test]
+fn a_class_from_a_factory_call_owns_the_methods_in_its_block() {
+    let p = project(&[(
+        "lib/x.rb",
+        "module Billing
+  Part = Data.define(:amount) do
+    LIMIT = 3
+    def total = amount * LIMIT
+    def self.empty; new(0); end
+  end
+  Row = Struct.new(:id) { def key = id }
+  HANDLER = build { def lost; end }
+end",
+    )]);
+    for symbol in [
+        "Billing::Part#total",
+        "Billing::Part.empty",
+        "Billing::Row#key",
+    ] {
+        assert_eq!(run(p.path(), &["explain", symbol])["status"], "unique");
+    }
+    assert_eq!(
+        run(p.path(), &["diagnostics"])[0]["notes"],
+        json!(["conditional definition L8"])
+    );
+}
+
+#[test]
+fn sites_include_sends_outside_methods_and_rake_files() {
+    let p = project(&[
+        (
+            "app/order.rb",
+            "class Order\n  scope :due, -> { settle(1) }\n  def pay; settle(2); end\nend",
+        ),
+        (
+            "lib/tasks/orders.rake",
+            "namespace :orders do\n  task(:pay) { Order.settle(3) }\nend",
+        ),
+    ]);
+    let sites = run(p.path(), &["sites", "settle"])["sites"].clone();
+    let places: Vec<_> = sites
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| (s["in"].as_str().unwrap(), s["line"].as_u64().unwrap()))
+        .collect();
+    assert_eq!(places, [("Order", 2), ("Order#pay", 3), ("Object", 2)]);
+}
