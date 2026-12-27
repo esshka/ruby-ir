@@ -312,3 +312,70 @@ fn a_project_below_the_repository_root_and_bad_revisions() {
         assert!(String::from_utf8_lossy(&out.stderr).contains("unknown revision"));
     }
 }
+
+/// The script of the ruby-review skill adds what the index does not have: views and replaced names.
+#[test]
+fn the_review_skill_lists_views_and_names_that_a_change_left_behind() {
+    let script = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../plugins/ruby-ir/skills/ruby-review/leads.sh");
+    if !script.exists() {
+        return; // The published crate does not contain the plugin.
+    }
+    let r = Repo::new(&[
+        (
+            "app/action.rb",
+            "class Action; def only_users?; end; def send_to; end; end",
+        ),
+        (
+            "app/mail.rb",
+            "class Mail
+  def a(x); x.only_users?; end
+  def b(x); x.only_users?; end
+  def c(x); only_users = 1; only_users; end
+end",
+        ),
+        ("app/sms.rb", "class Sms; def a(x); x.only_users?; end; end"),
+        (
+            "app/local.rb",
+            "class Local; def a; old_ids = 1; old_ids; end; end",
+        ),
+        ("app/view.html.erb", "<%= action.send_to %>"),
+    ]);
+    r.write(&[
+        (
+            "app/action.rb",
+            "class Action; def only_users?; end; def send_to(user); end; end",
+        ),
+        (
+            "app/mail.rb",
+            "class Mail
+  def a(x); x.internal?; end
+  def b(x); x.internal?; end
+  def c(x); only_users = 1; only_users; end
+end",
+        ),
+    ]);
+    let bin = Path::new(env!("CARGO_BIN_EXE_ruby-ir")).parent().unwrap();
+    let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
+    let out = Command::new("sh")
+        .arg(script)
+        .arg("main")
+        .current_dir(r.root())
+        .env("PATH", path)
+        .output()
+        .unwrap();
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(text.contains("Action#send_to () -> (user)\n  app/view.html.erb:1:"));
+    assert!(
+        text.contains(
+            "only_users?: replaced 2 times, still used 1 times\n  app/sms.rb:1: class Sms;"
+        )
+    );
+    assert!(!text.contains("app/mail.rb"), "{text}");
+    assert!(!r.root().join(".ruby-ir").exists());
+}

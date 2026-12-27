@@ -1,6 +1,6 @@
 # Claude Code, Codex and MCP
 
-Both hosts install the same [Ruby IR package](../plugins/ruby-ir) from their own marketplace manifests. Each gets three workflows and a local MCP server. The workflows can also use the CLI independently. No API key, web service or application boot is required by ruby-ir.
+Both hosts install the same [Ruby IR package](../plugins/ruby-ir) from their own marketplace manifests. Each gets four workflows and a local MCP server. The workflows can also use the CLI independently. No API key, web service or application boot is required by ruby-ir.
 
 ## Install the executable once
 
@@ -28,7 +28,7 @@ claude plugin install ruby-ir@ruby-ir-tools
 claude plugin details ruby-ir@ruby-ir-tools
 ```
 
-Check for three skills and one MCP server. Open a new session in your Ruby application. Try `/ruby-ir:ruby-feature Add a peak query to Spectrometer` in the [walkthrough](walkthrough.md) project. Run `claude mcp list` in a trusted application directory to check the server. Claude Code can skip health checks in an untrusted directory.
+Check for four skills and one MCP server. Open a new session in your Ruby application. Try `/ruby-ir:ruby-feature Add a peak query to Spectrometer` in the [walkthrough](walkthrough.md) project. Run `claude mcp list` in a trusted application directory to check the server. Claude Code can skip health checks in an untrusted directory.
 
 ### Codex
 
@@ -74,6 +74,7 @@ The [bundled configuration](../plugins/ruby-ir/.mcp.json) uses the process worki
 |---|---|---|
 | [ruby-inspect](../plugins/ruby-ir/skills/ruby-inspect/SKILL.md) | Which writes can reach this read on a later iteration? | Candidate call sites, binding IDs, guards, provenance |
 | [ruby-feature](../plugins/ruby-ir/skills/ruby-feature/SKILL.md) | Add a peak query without changing how we read the stream. | Existing entry points, integration choices, new acceptance cases and regression tests |
+| [ruby-review](../plugins/ruby-ir/skills/ruby-review/SKILL.md) | What can this pull request break? | Callers that the diff did not update, writes that skip new callbacks |
 | [ruby-refactor](../plugins/ruby-ir/skills/ruby-refactor/SKILL.md) | Would returning a row from a helper preserve behavior? | Pattern, alternatives, ordered observations, lifetime counterexample |
 
 ## MCP tool contract

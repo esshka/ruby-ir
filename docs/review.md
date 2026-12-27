@@ -75,6 +75,6 @@ Each list has at most 20 entries, and `omitted` counts the rest. If more than 20
 * Only `.rb` and `.rake` files below `app/` and `lib/` are read. Templates, `config/` and specs can hold more callers.
 * `delete` and `insert` are not reported as writes, because most of their sends go to a Hash or an Array.
 * `elsewhere_with_unknown_columns` counts the writes that take their columns from a variable, and the writes in class bodies and task blocks. They are not compared with `watched`.
-* The command finds places to read. It does not judge the change. Use [`compare`](behavioral-equivalence.md) to check a supported refactoring.
+* The command finds places to read. It does not judge the change. The [ruby-review](../plugins/ruby-ir/skills/ruby-review/SKILL.md) skill of the [plugin](agent-plugins.md) turns the report into a review. Its script [leads.sh](../plugins/ruby-ir/skills/ruby-review/leads.sh) also works without an agent. It prints a short list from this report and adds two things from Git: views that use a changed method, and old names that a refactoring left behind. Use [`compare`](behavioral-equivalence.md) to check a supported refactoring.
 
 [The engine](../crates/engine/src/review.rs) builds the report. [The tests](../crates/cli/tests/review.rs) cover each field.
